@@ -1,6 +1,6 @@
 package io.github.ratchette20.createnuclear.core.sim;
 
-import io.github.ratchette20.createnuclear.core.structure.StructureVariant;
+import io.github.ratchette20.createnuclear.core.structure.StructureStats;
 
 /**
  * Simulation simplifiée d'une cuve : réactivité, puissance, température, pression.
@@ -25,7 +25,7 @@ public final class ReactorSimulator {
 
     public enum Status { NORMAL, OVERPRESSURE, OVERHEAT }
 
-    private final StructureVariant vessel;
+    private final StructureStats vessel;
     private final int fuelAssemblies;
     private final double ratedPowerMw;
 
@@ -34,11 +34,11 @@ public final class ReactorSimulator {
     private double decayPower = 0.0;
 
     /**
-     * @param vessel         variante de la cuve
+     * @param vessel         caractéristiques de la cuve (déduites de ses parois)
      * @param fuelAssemblies nombre d'assemblages de combustible dans le cœur
      * @param ratedPowerMw   puissance thermique d'un assemblage à 100 % (MW)
      */
-    public ReactorSimulator(StructureVariant vessel, int fuelAssemblies, double ratedPowerMw) {
+    public ReactorSimulator(StructureStats vessel, int fuelAssemblies, double ratedPowerMw) {
         if (fuelAssemblies < 0 || ratedPowerMw <= 0) {
             throw new IllegalArgumentException("cœur invalide");
         }

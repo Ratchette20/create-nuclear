@@ -40,6 +40,12 @@ CONCRETE_DK = (118, 113, 104)
 CONCRETE_LT = (196, 190, 176)
 HAZARD_Y = (226, 186, 44)
 HAZARD_K = (44, 38, 34)
+IRON_DK = (50, 50, 56)          # métal sombre industriel (cadres)
+IRON = (74, 76, 82)
+IRON_LT = (108, 110, 116)
+PANE = (60, 150, 210)
+PANE_LT = (150, 222, 246)
+PANE_DK = (30, 90, 150)
 URANIUM = (150, 214, 74)
 URANIUM_LT = (208, 244, 128)
 URANIUM_DK = (72, 118, 40)
@@ -123,134 +129,116 @@ class Tex:
 
 
 # --------------------------------------------------------------- carcasses ---
+# Une carcasse par matériau, utilisable dans n'importe quelle structure (c'est le contrôleur qui
+# fait la cuve ou le pressuriseur). Look : plaques biseautées comme sur les références.
 
-def hatch(t, base_dk, lt, cx=8, cy=8):
-    t.disc(cx, cy, 4.2, base_dk, OUTLINE)
-    t.ring(cx, cy, 3.2, 2.2, lt)
-    t.px(cx - 1, cy - 1, lt)
+def sheen(t, light, strength=0.10):
+    """Reflet en diagonale sur une plaque métallique."""
+    for i in range(3, 13):
+        for j in (i, i + 1):
+            x, y = j, 15 - i
+            if 1 < x < 14 and 1 < y < 14:
+                t.px(x, y, shade(t.get(x, y), 1 + strength))
 
 
-def casing_reactor_vessel_copper():
+def casing_copper():
     t = Tex(1)
     t.plate(COPPER, COPPER_LT, COPPER_DK)
-    t.corner_rivets(BRASS, BRASS_DK)
-    hatch(t, COPPER_DK, BRASS)
+    sheen(t, COPPER_LT, 0.12)
+    t.corner_rivets(COPPER_LT, COPPER_DK)
     return t
 
 
-def casing_reactor_vessel_steel():
+def casing_brass():
     t = Tex(2)
-    t.plate(STEEL, STEEL_LT, STEEL_DK)
-    t.corner_rivets(BRASS, BRASS_DK)
-    hatch(t, STEEL_DK, STEEL_LT)
+    t.plate(BRASS, BRASS_LT, BRASS_DK)
+    sheen(t, BRASS_LT, 0.10)
+    t.corner_rivets(BRASS_LT, BRASS_DK)
     return t
 
 
-def casing_reactor_vessel_reinforced():
+def casing_steel():
+    """Acier sombre très riveté, comme la cuve de la seconde référence."""
     t = Tex(3)
+    t.plate((66, 68, 74), IRON_LT, IRON_DK, amp=0.05)
+    for x, y in ((3, 3), (7, 3), (11, 3), (3, 7), (11, 7), (3, 11), (7, 11), (11, 11)):
+        t.px(x, y, (128, 130, 136)); t.px(x + 1, y + 1, IRON_DK)
+    sheen(t, IRON_LT, 0.10)
+    return t
+
+
+def casing_lead():
+    t = Tex(4)
     t.plate(LEAD, LEAD_LT, LEAD_DK)
-    t.hazard(11, 12)
-    t.corner_rivets(BRASS, BRASS_DK, pos=(2, 12))
-    t.rect(2, 11, 3, 12, LEAD)  # les rivets bas passent sous la bande
-    t.hazard(11, 12, 4, 11)
-    t.rivet(2, 2, BRASS, BRASS_DK); t.rivet(12, 2, BRASS, BRASS_DK)
-    t.rivet(2, 12, BRASS, BRASS_DK); t.rivet(12, 12, BRASS, BRASS_DK)
-    t.disc(8, 6, 3.4, LEAD_DK, OUTLINE)
-    t.ring(8, 6, 2.6, 1.8, HAZARD_Y)
+    t.rect(2, 7, 13, 8, LEAD_DK)
+    t.hazard(7, 8, 2, 13)
+    t.corner_rivets(BRASS, BRASS_DK)
     return t
 
 
-def casing_pressurizer(variant):
-    t = Tex(4 if variant == "steel" else 5)
-    if variant == "steel":
-        t.plate(STEEL, STEEL_LT, STEEL_DK)
-        band, band_lt = STEEL_DK, STEEL
-    else:
-        t.plate(LEAD, LEAD_LT, LEAD_DK)
-        band, band_lt = LEAD_DK, LEAD
-    for y in (3, 11):                           # cordons de soudure
-        if variant == "steel":
-            t.rect(2, y, 13, y + 1, band)
-            t.rect(2, y, 13, y, band_lt)
-        else:                                   # version plomb : cordons à bandes de danger
-            t.hazard(y, y + 1)
-    t.disc(8, 8, 2.6, (226, 218, 188), OUTLINE)  # manomètre
-    t.px(8, 7, (190, 52, 40)); t.px(8, 8, (190, 52, 40)); t.px(9, 9, OUTLINE)
-    t.rivet(2, 2, BRASS, BRASS_DK); t.rivet(12, 2, BRASS, BRASS_DK)
-    return t
-
-
-def casing_steam_generator(variant):
-    t = Tex(6 if variant == "copper_tubes" else 7)
-    if variant == "copper_tubes":
-        t.plate(COPPER, COPPER_LT, COPPER_DK)
-        tube, tube_lt, tube_dk = BRASS, BRASS_LT, BRASS_DK
-    else:
-        t.plate(STEEL, STEEL_LT, STEEL_DK)
-        tube, tube_lt, tube_dk = COPPER, COPPER_LT, COPPER_DK
-    for x in (3, 7, 11):                         # trois tubes verticaux
-        t.rect(x, 2, x + 1, 13, tube)
-        t.rect(x, 2, x, 13, tube_lt)
-        t.rect(x + 1, 2, x + 1, 13, tube_dk)
-        t.rect(x - 1, 2, x + 2, 2, OUTLINE)      # brides
-        t.rect(x - 1, 13, x + 2, 13, OUTLINE)
-        t.rect(x - 1, 3, x + 2, 3, tube_dk)
-        t.rect(x - 1, 12, x + 2, 12, tube_dk)
-    return t
-
-
-def casing_condenser(variant):
-    t = Tex(8 if variant == "water_cooled" else 9)
-    t.plate(STEEL, STEEL_LT, STEEL_DK)
-    if variant == "water_cooled":
-        for y in (3, 9):                         # deux tuyaux d'eau
-            t.rect(2, y, 13, y + 3, WATER)
-            t.rect(2, y, 13, y, WATER_LT)
-            t.rect(2, y + 3, 13, y + 3, WATER_DK)
-            t.rect(2, y - 1, 13, y - 1, OUTLINE)
-            t.rect(2, y + 4, 13, y + 4, OUTLINE)
-            for x in (3, 12):
-                t.rect(x, y - 1, x, y + 4, BRASS_DK)
-                t.px(x, y, BRASS_LT)
-    else:
-        for i, y in enumerate(range(2, 14, 2)):  # ailettes de refroidissement
-            t.rect(2, y, 13, y, STEEL_DK if i % 2 == 0 else OUTLINE)
-            t.rect(2, y + 1, 13, y + 1, STEEL_LT if i % 2 == 0 else STEEL)
-    return t
-
-
-def casing_cooling_tower(variant):
-    t = Tex(10 if variant == "natural_draft" else 11)
+def casing_concrete():
+    t = Tex(5)
     t.plate(CONCRETE, CONCRETE_LT, CONCRETE_DK, amp=0.08)
     for x in (4, 9, 12):                         # coulures d'humidité
         for y in range(2, 14):
             if t.rng.random() < 0.7:
                 t.px(x, y, shade(t.get(x, y), 0.88))
-    if variant == "natural_draft":
-        t.rect(2, 7, 13, 7, CONCRETE_DK)         # joints de coffrage
-        t.rect(8, 2, 8, 6, CONCRETE_DK); t.rect(5, 8, 5, 13, CONCRETE_DK); t.rect(11, 8, 11, 13, CONCRETE_DK)
-    else:
-        t.disc(8, 8, 5.2, STEEL_DK, OUTLINE)     # grille de ventilateur
-        t.disc(8, 8, 4.2, GLASS_DK)
-        t.rect(3, 7, 12, 8, STEEL_DK)
-        t.rect(7, 3, 8, 12, STEEL_DK)
-        t.rect(7, 7, 8, 8, BRASS)
+    t.rect(2, 7, 13, 7, CONCRETE_DK)             # joints de coffrage
+    t.rect(8, 2, 8, 6, CONCRETE_DK); t.rect(5, 8, 5, 13, CONCRETE_DK); t.rect(11, 8, 11, 13, CONCRETE_DK)
     return t
 
 
-CASINGS = [
-    ("reactor_vessel", "copper", casing_reactor_vessel_copper),
-    ("reactor_vessel", "steel", casing_reactor_vessel_steel),
-    ("reactor_vessel", "reinforced", casing_reactor_vessel_reinforced),
-    ("pressurizer", "steel", lambda: casing_pressurizer("steel")),
-    ("pressurizer", "reinforced", lambda: casing_pressurizer("reinforced")),
-    ("steam_generator", "copper_tubes", lambda: casing_steam_generator("copper_tubes")),
-    ("steam_generator", "steel_tubes", lambda: casing_steam_generator("steel_tubes")),
-    ("condenser", "water_cooled", lambda: casing_condenser("water_cooled")),
-    ("condenser", "air_cooled", lambda: casing_condenser("air_cooled")),
-    ("cooling_tower", "natural_draft", lambda: casing_cooling_tower("natural_draft")),
-    ("cooling_tower", "forced_draft", lambda: casing_cooling_tower("forced_draft")),
-]
+def observation_window():
+    """Vitre blindée : cadre d'acier sombre, verre bleu lumineux comme sur la cuve de référence."""
+    t = Tex(6)
+    t.plate(IRON, IRON_LT, IRON_DK)
+    t.rect(2, 2, 13, 13, OUTLINE)
+    for y in range(3, 13):                        # dégradé du verre
+        f = (y - 3) / 9.0
+        c = tuple(int(PANE_LT[i] * (1 - f) + PANE_DK[i] * f) for i in range(3))
+        t.rect(3, y, 12, y, c)
+    for x in (5, 9):                              # traînées de lumière
+        t.rect(x, 3, x, 12, shade(PANE_LT, 0.92))
+    t.rect(4, 3, 4, 5, (236, 250, 255))
+    t.corner_rivets(BRASS, BRASS_DK, pos=(0, 14))
+    return t
+
+
+def industrial_frame():
+    """Cadre en métal sombre : les poutres noires riveteuses qui ceinturent les cuves."""
+    t = Tex(7)
+    t.plate(IRON_DK, IRON, (30, 30, 34), amp=0.04)
+    t.rect(5, 2, 10, 13, IRON)                    # âme de la poutre
+    t.rect(5, 2, 5, 13, IRON_LT); t.rect(10, 2, 10, 13, (34, 34, 38))
+    for y in (3, 7, 11):
+        t.rivet(7, y, (140, 142, 148), OUTLINE)
+    return t
+
+
+def brass_bracket():
+    """Joint en laiton qui assemble les plaques aux angles."""
+    t = Tex(8)
+    t.plate(BRASS, BRASS_LT, BRASS_DK)
+    t.rect(3, 3, 12, 12, BRASS_DK)
+    t.rect(4, 4, 11, 11, BRASS)
+    t.rect(4, 4, 11, 4, BRASS_LT); t.rect(4, 4, 4, 11, BRASS_LT)
+    t.disc(8, 8, 2.2, BRASS_DK, OUTLINE)
+    t.px(7, 7, BRASS_LT)
+    t.corner_rivets(BRASS_LT, BRASS_DK, pos=(2, 12))
+    return t
+
+
+# bloc -> (matériau de core que ce bloc représente comme paroi)
+WALL_BLOCKS = {
+    "copper_casing": "copper",
+    "brass_casing": "brass",
+    "steel_casing": "steel",
+    "lead_casing": "lead",
+    "concrete_casing": "concrete",
+    "observation_window": "glass",
+    "industrial_frame": "steel",    # le cadre compte comme de l'acier
+    "brass_bracket": "brass",       # le joint compte comme du laiton
+}
 
 # --------------------------------------------------------------- contrôleurs ---
 FRAME_BY_KIND = {
@@ -386,14 +374,8 @@ KIND_FR = {"reactor_vessel": "Cuve du réacteur", "pressurizer": "Pressuriseur",
 KIND_EN = {"reactor_vessel": "Reactor Vessel", "pressurizer": "Pressurizer",
            "steam_generator": "Steam Generator", "condenser": "Condenser",
            "cooling_tower": "Cooling Tower"}
-VAR_FR = {"copper": "cuivre", "steel": "acier", "reinforced": "plomb renforcé",
-          "copper_tubes": "tubes de cuivre", "steel_tubes": "tubes d'acier",
-          "water_cooled": "refroidi par eau", "air_cooled": "refroidi par air",
-          "natural_draft": "tirage naturel", "forced_draft": "tirage forcé"}
-VAR_EN = {"copper": "Copper", "steel": "Steel", "reinforced": "Reinforced Lead",
-          "copper_tubes": "Copper Tubes", "steel_tubes": "Steel Tubes",
-          "water_cooled": "Water-Cooled", "air_cooled": "Air-Cooled",
-          "natural_draft": "Natural Draft", "forced_draft": "Forced Draft"}
+MAT_FR = {"copper": "cuivre", "brass": "laiton", "steel": "acier", "lead": "plomb", "concrete": "béton"}
+MAT_EN = {"copper": "Copper", "brass": "Brass", "steel": "Steel", "lead": "Lead", "concrete": "Concrete"}
 
 
 def write_json(path, obj):
@@ -404,16 +386,16 @@ def write_json(path, obj):
 
 
 def check_against_core():
-    """Chaque variante déclarée dans :core doit avoir sa carcasse, et inversement."""
+    """Chaque matériau déclaré dans :core doit avoir un bloc de paroi, et inversement."""
     import re
     path = os.path.join(ROOT, "..", "..", "..", "..", "core", "src", "main", "java", "io", "github", "ratchette20",
-                        "createnuclear", "core", "structure", "StructureVariants.java")
+                        "createnuclear", "core", "structure", "Materials.java")
     with open(path, encoding="utf-8") as f:
         src = f.read()
-    in_core = {(k.lower(), v) for k, v in re.findall(r'new StructureVariant\((\w+),\s*"(\w+)"', src)}
-    here = {(k, v) for k, v, _ in CASINGS}
+    in_core = set(re.findall(r'new Material\("(\w+)"', src))
+    here = set(WALL_BLOCKS.values())
     if in_core != here:
-        raise SystemExit(f"Variantes désynchronisées. Dans core seulement : {sorted(in_core - here)} ; "
+        raise SystemExit(f"Matériaux désynchronisés. Dans core seulement : {sorted(in_core - here)} ; "
                          f"ici seulement : {sorted(here - in_core)}")
 
 
@@ -426,11 +408,19 @@ def main():
 
     blocks = []   # (name, model_kind, hardness, fr, en)
 
-    for kind, variant, fn in CASINGS:
-        name = f"{kind}_{variant}_casing"
+    casing_fns = {"copper": casing_copper, "brass": casing_brass, "steel": casing_steel,
+                  "lead": casing_lead, "concrete": casing_concrete}
+    for mat, fn in casing_fns.items():
+        name = f"{mat}_casing"
         fn().save(name)
-        blocks.append((name, "all", 5.0, f"Carcasse — {KIND_FR[kind]} ({VAR_FR[variant]})",
-                       f"{KIND_EN[kind]} Casing ({VAR_EN[variant]})"))
+        blocks.append((name, "all", 5.0 if mat != "concrete" else 4.0,
+                       f"Carcasse en {MAT_FR[mat]}", f"{MAT_EN[mat]} Casing"))
+    observation_window().save("observation_window")
+    blocks.append(("observation_window", "all", 3.0, "Fenêtre d'observation", "Observation Window"))
+    industrial_frame().save("industrial_frame")
+    blocks.append(("industrial_frame", "all", 5.0, "Cadre industriel", "Industrial Frame"))
+    brass_bracket().save("brass_bracket")
+    blocks.append(("brass_bracket", "all", 5.0, "Joint en laiton", "Brass Bracket"))
 
     for i, kind in enumerate(FRAME_BY_KIND):
         name = f"{kind}_controller"
@@ -474,16 +464,26 @@ def main():
     values = [f"{MOD}:{b[0]}" for b in blocks]
     write_json(f"{DATA}/minecraft/tags/blocks/mineable/pickaxe.json", {"replace": False, "values": values})
     write_json(f"{DATA}/minecraft/tags/blocks/needs_iron_tool.json", {"replace": False, "values": values})
+
     # Catalogue Java généré : garde le code et les ressources alignés (aucune lecture de fichier au démarrage).
     java_path = os.path.join(ROOT, "..", "java", "io", "github", "ratchette20", "createnuclear", "registry", "BlockCatalog.java")
     lines = ["package io.github.ratchette20.createnuclear.registry;", "",
              "import java.util.List;", "",
              "/** Généré par tools/generate_assets.py : ne pas modifier à la main. */",
              "public final class BlockCatalog {", "",
-             "    /** Un bloc simple du mod : nom de registre et dureté. */",
-             "    public record Entry(String name, float hardness) {", "    }", "",
+             "    /**",
+             "     * Un bloc simple du mod.",
+             "     *",
+             "     * @param wallMaterial identifiant du matériau de core que ce bloc représente comme paroi de",
+             "     *                     structure, ou null si ce n'est pas une paroi",
+             "     */",
+             "    public record Entry(String name, float hardness, String wallMaterial) {",
+             "    }", "",
              "    public static final List<Entry> BLOCKS = List.of("]
-    lines += [f'            new Entry("{n}", {h}F){"," if i < len(blocks) - 1 else ""}' for i, (n, _, h, _, _) in enumerate(blocks)]
+    for i, (n, _, h, _, _) in enumerate(blocks):
+        mat = WALL_BLOCKS.get(n)
+        mat_java = f'"{mat}"' if mat else "null"
+        lines.append(f'            new Entry("{n}", {h}F, {mat_java}){"," if i < len(blocks) - 1 else ""}')
     lines += ["    );", "", "    private BlockCatalog() {", "    }", "}", ""]
     with open(java_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))

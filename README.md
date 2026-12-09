@@ -1,26 +1,41 @@
 # Create Nuclear
 
 Addon pour [Create](https://github.com/Creators-of-Create/Create) (Forge 1.20.1) : construisez votre centrale nucléaire
-avec des structures indépendantes reliées par des tuyaux, chacune disponible en plusieurs variantes.
+avec des structures indépendantes reliées par des tuyaux, dans les matériaux de votre choix.
 
 ## Structure du projet
 
 | Module | Contenu | Dépend de Minecraft |
 | --- | --- | --- |
-| `core` | Simulation (réactivité, chaleur, pression) et registre des variantes de structures | Non |
+| `core` | Simulation (réactivité, chaleur, pression) et matériaux de structures | Non |
 | `forge` | Le mod : enregistrement des blocs, ressources, intégration Create | Oui |
 
-## Variantes
+## Matériaux libres
 
-Chaque structure (cuve, pressuriseur, générateur de vapeur, condenseur, tour) existe en plusieurs variantes aux limites
-et performances différentes (pression, température, inertie thermique, échange de chaleur, volume, blindage).
-Voir `core/.../structure/StructureVariants.java`.
+Une structure n'est pas liée à un matériau : n'importe quelle structure (cuve, pressuriseur, générateur de vapeur,
+condenseur, tour) se construit avec n'importe quelle carcasse, et on peut en mélanger plusieurs dans un même multibloc.
+C'est le **contrôleur** qui dit ce qu'est la structure, pas les parois.
+
+| Matériau | Pression max | Température max | Échange de chaleur | Blindage |
+| --- | --- | --- | --- | --- |
+| Cuivre | 60 bar | 350 °C | 0,95 | 0,15 |
+| Laiton | 90 bar | 380 °C | 0,85 | 0,20 |
+| Acier | 170 bar | 500 °C | 0,70 | 0,50 |
+| Plomb | 120 bar | 450 °C | 0,50 | 0,95 |
+| Béton | 40 bar | 300 °C | 0,25 | 0,80 |
+| Verre blindé (fenêtre) | 80 bar | 400 °C | 0,30 | 0,30 |
+
+Règle de calcul (`StructureStats`) : pression et température maximales = celles du matériau **le plus faible** de la
+structure (une paroi en cuivre limite toute une cuve en acier) ; inertie thermique, échange de chaleur et blindage =
+moyenne pondérée par le nombre de blocs. Les valeurs sont à équilibrer.
+
+Le cadre industriel compte comme de l'acier, le joint en laiton comme du laiton. Références visuelles : `docs/references/`.
 
 ## Blocs et textures
 
-21 blocs de construction : 11 carcasses (une par variante), 5 contrôleurs, un port de fluide et 4 internes de cuve
-(assemblage de combustible, grappe de contrôle, modérateur en graphite, réflecteur de neutrons). Ils n'ont pas encore de
-comportement.
+18 blocs : 5 carcasses (cuivre, laiton, acier, plomb, béton), fenêtre d'observation, cadre industriel, joint en laiton,
+5 contrôleurs, port de fluide et 4 internes de cuve (assemblage de combustible, grappe de contrôle, modérateur en
+graphite, réflecteur de neutrons). Ils n'ont pas encore de comportement.
 
 Les textures (16x16) et tous les JSON (modèles, blockstates, loot, tags, traductions) ainsi que
 `BlockCatalog.java` sont **générés** par `tools/generate_assets.py` (nécessite Pillow) :
@@ -29,9 +44,9 @@ Les textures (16x16) et tous les JSON (modèles, blockstates, loot, tags, traduc
 python3 tools/generate_assets.py
 ```
 
-Ajouter une variante dans `core` fait échouer le script tant qu'elle n'a pas sa texture dans le script. Direction
-artistique : tôles rivetées et métaux patinés dans l'esprit de Create, avec des accents nucléaires (bandes de danger,
-vert uranium, plomb, béton). Toutes les textures sont originales.
+Ajouter un matériau dans `core` fait échouer le script tant qu'il n'a pas son bloc. Direction artistique : tôles
+rivetées et métaux patinés dans l'esprit de Create, accents nucléaires (bandes de danger, vert uranium, plomb, béton).
+Toutes les textures sont originales.
 
 ## Vérifier le cœur de simulation
 

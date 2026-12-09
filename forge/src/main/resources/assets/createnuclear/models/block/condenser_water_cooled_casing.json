@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "createnuclear:block/condenser_water_cooled_casing"
-  }
-}

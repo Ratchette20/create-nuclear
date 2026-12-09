@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:block/cube_all",
-  "textures": {
-    "all": "createnuclear:block/steam_generator_copper_tubes_casing"
-  }
-}
