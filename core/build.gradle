@@ -1,0 +1,24 @@
+plugins {
+    id 'java-library'
+}
+
+group = mod_group_id
+version = mod_version
+
+// Minecraft 1.20.1 exige Java 17 : on compile pour cette cible quel que soit le JDK installé (17 ou plus).
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+// Pas de JUnit : le module n'a aucune dépendance, il se vérifie avec une classe main.
+tasks.register('selfTest', JavaExec) {
+    group = 'verification'
+    description = 'Exécute les vérifications du module de simulation et des variantes.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.ratchette20.createnuclear.core.SelfTest'
+}
+
+tasks.named('check') {
+    dependsOn 'selfTest'
+}

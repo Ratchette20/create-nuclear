@@ -1,0 +1,15 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven {
+            name = 'MinecraftForge'
+            url = 'https://maven.minecraftforge.net/'
+        }
+    }
+}
+
+rootProject.name = 'create-nuclear'
+
+// core  : simulation et variantes, Java pur, aucune dépendance Minecraft
+// forge : le mod lui-même (Forge 1.20.1 + Create)
+include 'core', 'forge'

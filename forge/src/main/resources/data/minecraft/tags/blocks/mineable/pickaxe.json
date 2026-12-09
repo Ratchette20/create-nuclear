@@ -1,0 +1,16 @@
+{
+  "replace": false,
+  "values": [
+    "createnuclear:reactor_vessel_copper_wall",
+    "createnuclear:reactor_vessel_steel_wall",
+    "createnuclear:reactor_vessel_reinforced_wall",
+    "createnuclear:pressurizer_steel_wall",
+    "createnuclear:pressurizer_reinforced_wall",
+    "createnuclear:steam_generator_copper_tubes_wall",
+    "createnuclear:steam_generator_steel_tubes_wall",
+    "createnuclear:condenser_water_cooled_wall",
+    "createnuclear:condenser_air_cooled_wall",
+    "createnuclear:cooling_tower_natural_draft_wall",
+    "createnuclear:cooling_tower_forced_draft_wall"
+  ]
+}
