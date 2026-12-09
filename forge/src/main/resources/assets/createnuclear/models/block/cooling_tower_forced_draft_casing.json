@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "createnuclear:block/cooling_tower_forced_draft_casing"
+  }
+}

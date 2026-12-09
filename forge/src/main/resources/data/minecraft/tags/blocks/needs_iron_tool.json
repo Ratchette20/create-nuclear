@@ -1,16 +1,26 @@
 {
   "replace": false,
   "values": [
-    "createnuclear:reactor_vessel_copper_wall",
-    "createnuclear:reactor_vessel_steel_wall",
-    "createnuclear:reactor_vessel_reinforced_wall",
-    "createnuclear:pressurizer_steel_wall",
-    "createnuclear:pressurizer_reinforced_wall",
-    "createnuclear:steam_generator_copper_tubes_wall",
-    "createnuclear:steam_generator_steel_tubes_wall",
-    "createnuclear:condenser_water_cooled_wall",
-    "createnuclear:condenser_air_cooled_wall",
-    "createnuclear:cooling_tower_natural_draft_wall",
-    "createnuclear:cooling_tower_forced_draft_wall"
+    "createnuclear:reactor_vessel_copper_casing",
+    "createnuclear:reactor_vessel_steel_casing",
+    "createnuclear:reactor_vessel_reinforced_casing",
+    "createnuclear:pressurizer_steel_casing",
+    "createnuclear:pressurizer_reinforced_casing",
+    "createnuclear:steam_generator_copper_tubes_casing",
+    "createnuclear:steam_generator_steel_tubes_casing",
+    "createnuclear:condenser_water_cooled_casing",
+    "createnuclear:condenser_air_cooled_casing",
+    "createnuclear:cooling_tower_natural_draft_casing",
+    "createnuclear:cooling_tower_forced_draft_casing",
+    "createnuclear:reactor_vessel_controller",
+    "createnuclear:pressurizer_controller",
+    "createnuclear:steam_generator_controller",
+    "createnuclear:condenser_controller",
+    "createnuclear:cooling_tower_controller",
+    "createnuclear:fluid_port",
+    "createnuclear:fuel_assembly",
+    "createnuclear:control_rod",
+    "createnuclear:graphite_moderator",
+    "createnuclear:neutron_reflector"
   ]
 }

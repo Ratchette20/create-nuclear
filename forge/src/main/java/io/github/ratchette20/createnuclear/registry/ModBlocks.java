@@ -1,8 +1,6 @@
 package io.github.ratchette20.createnuclear.registry;
 
 import io.github.ratchette20.createnuclear.CreateNuclear;
-import io.github.ratchette20.createnuclear.core.structure.StructureVariant;
-import io.github.ratchette20.createnuclear.core.structure.StructureVariants;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -20,8 +18,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Enregistre un bloc de paroi par variante de structure, générés depuis le registre de :core.
- * Les blocs fonctionnels (contrôleurs, ports, internes de cuve) viendront ensuite.
+ * Enregistre les blocs de construction listés dans {@link BlockCatalog} (généré avec les textures).
+ * Pour l'instant ce sont des blocs sans comportement : carcasses, contrôleurs, port de fluide
+ * et internes de cuve. La détection de multibloc et la logique viennent ensuite.
  */
 public final class ModBlocks {
 
@@ -29,26 +28,22 @@ public final class ModBlocks {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, CreateNuclear.MOD_ID);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, CreateNuclear.MOD_ID);
 
-    public static final StructureVariants VARIANTS = StructureVariants.defaults();
-
-    private static final List<RegistryObject<Item>> WALL_ITEMS = new ArrayList<>();
+    private static final List<RegistryObject<Item>> BLOCK_ITEMS = new ArrayList<>();
 
     static {
-        for (StructureVariant variant : VARIANTS.all()) {
-            // Nom de registre : "reactor_vessel_steel_wall"
-            String name = variant.kind().id() + "_" + variant.id() + "_wall";
-            RegistryObject<Block> block = BLOCKS.register(name, () -> new Block(
+        for (BlockCatalog.Entry entry : BlockCatalog.BLOCKS) {
+            RegistryObject<Block> block = BLOCKS.register(entry.name(), () -> new Block(
                     BlockBehaviour.Properties.of()
                             .mapColor(MapColor.METAL)
-                            .strength(5.0F, 6.0F + (float) variant.maxPressureBar() / 10F)
+                            .strength(entry.hardness(), 6.0F + entry.hardness() * 2.0F)
                             .requiresCorrectToolForDrops()));
-            WALL_ITEMS.add(ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties())));
+            BLOCK_ITEMS.add(ITEMS.register(entry.name(), () -> new BlockItem(block.get(), new Item.Properties())));
         }
 
         TABS.register("main", () -> CreativeModeTab.builder()
                 .title(Component.translatable("itemGroup." + CreateNuclear.MOD_ID))
-                .icon(() -> WALL_ITEMS.get(0).get().getDefaultInstance())
-                .displayItems((params, output) -> WALL_ITEMS.forEach(item -> output.accept(item.get())))
+                .icon(() -> BLOCK_ITEMS.get(0).get().getDefaultInstance())
+                .displayItems((params, output) -> BLOCK_ITEMS.forEach(item -> output.accept(item.get())))
                 .build());
     }
 

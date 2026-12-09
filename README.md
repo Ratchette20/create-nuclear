@@ -14,8 +14,24 @@ avec des structures indépendantes reliées par des tuyaux, chacune disponible e
 
 Chaque structure (cuve, pressuriseur, générateur de vapeur, condenseur, tour) existe en plusieurs variantes aux limites
 et performances différentes (pression, température, inertie thermique, échange de chaleur, volume, blindage).
-Voir `core/.../structure/StructureVariants.java` ; ajouter une variante = une ligne, le bloc, le nom et les
-ressources suivent (les ressources sont générées à la main pour l'instant).
+Voir `core/.../structure/StructureVariants.java`.
+
+## Blocs et textures
+
+21 blocs de construction : 11 carcasses (une par variante), 5 contrôleurs, un port de fluide et 4 internes de cuve
+(assemblage de combustible, grappe de contrôle, modérateur en graphite, réflecteur de neutrons). Ils n'ont pas encore de
+comportement.
+
+Les textures (16x16) et tous les JSON (modèles, blockstates, loot, tags, traductions) ainsi que
+`BlockCatalog.java` sont **générés** par `tools/generate_assets.py` (nécessite Pillow) :
+
+```
+python3 tools/generate_assets.py
+```
+
+Ajouter une variante dans `core` fait échouer le script tant qu'elle n'a pas sa texture dans le script. Direction
+artistique : tôles rivetées et métaux patinés dans l'esprit de Create, avec des accents nucléaires (bandes de danger,
+vert uranium, plomb, béton). Toutes les textures sont originales.
 
 ## Vérifier le cœur de simulation
 
