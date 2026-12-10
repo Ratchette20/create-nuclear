@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
+    "createnuclear:console_blank",
+    "createnuclear:console_gauges",
+    "createnuclear:console_levers",
+    "createnuclear:console_screens",
     "createnuclear:copper_casing",
     "createnuclear:brass_casing",
     "createnuclear:steel_casing",

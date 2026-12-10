@@ -1,6 +1,7 @@
 package io.github.ratchette20.createnuclear.registry;
 
 import io.github.ratchette20.createnuclear.CreateNuclear;
+import io.github.ratchette20.createnuclear.block.ConsoleBlock;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -19,8 +20,8 @@ import java.util.List;
 
 /**
  * Enregistre les blocs de construction listés dans {@link BlockCatalog} (généré avec les textures).
- * Pour l'instant ce sont des blocs sans comportement : carcasses, contrôleurs, port de fluide
- * et internes de cuve. La détection de multibloc et la logique viennent ensuite.
+ * Pour l'instant ce sont des blocs sans comportement : carcasses, contrôleurs, pupitres, port de
+ * fluide et internes de cuve. La détection de multibloc et la logique viennent ensuite.
  */
 public final class ModBlocks {
 
@@ -32,11 +33,14 @@ public final class ModBlocks {
 
     static {
         for (BlockCatalog.Entry entry : BlockCatalog.BLOCKS) {
-            RegistryObject<Block> block = BLOCKS.register(entry.name(), () -> new Block(
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.METAL)
-                            .strength(entry.hardness(), 6.0F + entry.hardness() * 2.0F)
-                            .requiresCorrectToolForDrops()));
+            RegistryObject<Block> block = BLOCKS.register(entry.name(), () -> {
+                BlockBehaviour.Properties props = BlockBehaviour.Properties.of()
+                        .mapColor(MapColor.METAL)
+                        .strength(entry.hardness(), 6.0F + entry.hardness() * 2.0F)
+                        .requiresCorrectToolForDrops();
+                // Un pupitre n'est pas un cube plein : il ne doit pas masquer les faces de ses voisins.
+                return entry.console() ? new ConsoleBlock(props.noOcclusion()) : new Block(props);
+            });
             BLOCK_ITEMS.add(ITEMS.register(entry.name(), () -> new BlockItem(block.get(), new Item.Properties())));
         }
 

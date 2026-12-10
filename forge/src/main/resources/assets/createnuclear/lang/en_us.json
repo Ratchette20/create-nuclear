@@ -1,5 +1,9 @@
 {
   "itemGroup.createnuclear": "Create Nuclear",
+  "block.createnuclear.console_blank": "Blank Control Console",
+  "block.createnuclear.console_gauges": "Gauge Control Console",
+  "block.createnuclear.console_levers": "Lever Control Console",
+  "block.createnuclear.console_screens": "Screen Control Console",
   "block.createnuclear.copper_casing": "Copper Casing",
   "block.createnuclear.brass_casing": "Brass Casing",
   "block.createnuclear.steel_casing": "Steel Casing",

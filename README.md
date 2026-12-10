@@ -31,11 +31,34 @@ moyenne pondérée par le nombre de blocs. Les valeurs sont à équilibrer.
 
 Le cadre industriel compte comme de l'acier, le joint en laiton comme du laiton. Références visuelles : `docs/references/`.
 
+## Structures (multiblocs)
+
+Une structure est reconnue à partir de son **contrôleur** (`MultiblockDetector`, dans `core`) : une boîte rectangulaire
+de taille variable dont toute la surface, faces, arêtes et coins compris, est faite de blocs de coque (carcasses,
+fenêtres, cadres, joints, ports, contrôleur). L'intérieur ne contient rien d'autre que de l'air ou, pour la cuve,
+des composants internes. Les erreurs sont précises et portent la position fautive (trou dans la coque, bloc en trop,
+intérieur bloqué, deux contrôleurs, trop petit, trop grand).
+
+| Structure | Côté max (parois comprises) | Composants internes |
+| --- | --- | --- |
+| Cuve du réacteur | 15 | oui |
+| Pressuriseur | 9 | non |
+| Générateur de vapeur | 13 | non |
+| Condenseur | 13 | non |
+| Tour aéroréfrigérante | 31 | non |
+
+La détection est branchée sur la simulation : une cuve reconnue fournit ses matériaux et son nombre d'assemblages.
+Le côté Minecraft (lire le monde, afficher l'erreur au joueur) reste à écrire.
+
 ## Blocs et textures
 
-18 blocs : 5 carcasses (cuivre, laiton, acier, plomb, béton), fenêtre d'observation, cadre industriel, joint en laiton,
-5 contrôleurs, port de fluide et 4 internes de cuve (assemblage de combustible, grappe de contrôle, modérateur en
-graphite, réflecteur de neutrons). Ils n'ont pas encore de comportement.
+22 blocs : 5 carcasses (cuivre, laiton, acier, plomb, béton), fenêtre d'observation, cadre industriel, joint en laiton,
+5 contrôleurs (cadrans, voyants, plaque colorée par structure), 4 pupitres de contrôle (vierge, cadrans, leviers,
+écrans), port de fluide et 4 internes de cuve (assemblage de combustible, grappe de contrôle, modérateur en graphite,
+réflecteur de neutrons). Ils n'ont pas encore de comportement.
+
+Les pupitres sont des blocs orientés en gradins (bureau bas et rehausse à l'arrière) à juxtaposer pour composer une salle
+de contrôle.
 
 Les textures (16x16) et tous les JSON (modèles, blockstates, loot, tags, traductions) ainsi que
 `BlockCatalog.java` sont **générés** par `tools/generate_assets.py` (nécessite Pillow) :

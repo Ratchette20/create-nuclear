@@ -1,5 +1,9 @@
 {
   "itemGroup.createnuclear": "Create Nuclear",
+  "block.createnuclear.console_blank": "Pupitre vierge",
+  "block.createnuclear.console_gauges": "Pupitre à cadrans",
+  "block.createnuclear.console_levers": "Pupitre à leviers",
+  "block.createnuclear.console_screens": "Pupitre à écrans",
   "block.createnuclear.copper_casing": "Carcasse en cuivre",
   "block.createnuclear.brass_casing": "Carcasse en laiton",
   "block.createnuclear.steel_casing": "Carcasse en acier",

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createnuclear:block/console_blank"
+    },
+    "facing=east": {
+      "model": "createnuclear:block/console_blank",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "createnuclear:block/console_blank",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "createnuclear:block/console_blank",
+      "y": 270
+    }
+  }
+}

@@ -238,34 +238,46 @@ WALL_BLOCKS = {
     "observation_window": "glass",
     "industrial_frame": "steel",    # le cadre compte comme de l'acier
     "brass_bracket": "brass",       # le joint compte comme du laiton
+    "fluid_port": "brass",          # le port compte comme du laiton
+    "reactor_vessel_controller": "steel",
+    "pressurizer_controller": "steel",
+    "steam_generator_controller": "steel",
+    "condenser_controller": "steel",
+    "cooling_tower_controller": "steel",
 }
 
 # --------------------------------------------------------------- contrôleurs ---
-FRAME_BY_KIND = {
-    "reactor_vessel": (BRASS, BRASS_LT, BRASS_DK),
-    "pressurizer": (COPPER, COPPER_LT, COPPER_DK),
-    "steam_generator": (STEEL_LT, (222, 224, 218), STEEL),
-    "condenser": (WATER, WATER_LT, WATER_DK),
-    "cooling_tower": (CONCRETE, CONCRETE_LT, CONCRETE_DK),
+PLATE_BY_KIND = {                     # plaque d'identification : la couleur dit de quelle structure il s'agit
+    "reactor_vessel": URANIUM,
+    "pressurizer": (214, 96, 62),
+    "steam_generator": (226, 228, 220),
+    "condenser": WATER_LT,
+    "cooling_tower": CONCRETE_LT,
 }
+CREAM = (226, 218, 188)
+
+
+def dial(t, cx, cy, needle):
+    """Cadran : lunette en laiton, face crème, aiguille."""
+    t.disc(cx, cy, 3.0, BRASS_DK, OUTLINE)
+    t.disc(cx, cy, 2.3, CREAM)
+    t.ring(cx, cy, 3.0, 2.3, BRASS)
+    t.px(int(cx) - 1, int(cy) - 1, BRASS_LT)
+    x, y = needle
+    t.px(x, y, (186, 50, 38)); t.px(int(cx), int(cy), OUTLINE)
 
 
 def controller(kind, seed):
-    base, lt, dk = FRAME_BY_KIND[kind]
     t = Tex(seed)
-    t.plate(base, lt, dk)
-    t.rect(3, 3, 12, 9, OUTLINE)                  # écran
-    t.rect(4, 4, 11, 8, GLASS_DK)
-    pts = [7, 7, 6, 6, 5, 6, 5, 4]               # courbe de mesure
-    for i, y in enumerate(pts):
-        t.px(4 + i, y, URANIUM)
-        if i % 2 == 0:
-            t.px(4 + i, y - 1, URANIUM_DK if y - 1 >= 4 else GLASS_DK)
-    t.px(11, 4, URANIUM_LT)
-    t.rect(3, 11, 4, 12, OUTLINE); t.px(3, 11, URANIUM); t.px(4, 11, URANIUM_LT)   # voyants
-    t.rect(6, 11, 7, 12, OUTLINE); t.px(6, 11, (214, 160, 40)); t.px(7, 11, (244, 204, 96))
-    t.rect(9, 11, 10, 12, OUTLINE); t.px(9, 11, (176, 52, 40)); t.px(10, 11, (222, 98, 78))
-    t.rivet(12, 11, dk, OUTLINE)
+    t.plate(IRON, IRON_LT, IRON_DK)
+    dial(t, 5, 5, (6, 4))
+    dial(t, 11, 5, (10, 6))
+    for i, c in enumerate(((150, 214, 74), (244, 204, 96), (222, 98, 78))):   # voyants
+        x = 3 + i * 3
+        t.rect(x, 9, x + 1, 10, OUTLINE); t.px(x, 9, c); t.px(x + 1, 9, shade(c, 1.15))
+    plate = PLATE_BY_KIND[kind]
+    t.rect(3, 12, 12, 13, OUTLINE)                      # plaque colorée
+    t.rect(4, 12, 11, 12, plate); t.rect(4, 13, 11, 13, shade(plate, 0.75))
     return t
 
 
@@ -281,6 +293,89 @@ def fluid_port():
         t.px(8 + dx, 8 + dy, OUTLINE)
         t.px(8 + dx - 1 if dx < 0 else 8 + dx + 1, 8 + dy, BRASS_LT)
     return t
+
+
+# ----------------------------------------------------------------- pupitres ---
+# Pupitre de contrôle : un bureau bas et une rehausse à l'arrière, comme celui du premier plan de la
+# seconde référence. Les quatre variantes se juxtaposent pour composer une salle de contrôle.
+# Texture du dessus : lignes 0-9 visibles (devant -> derrière). Face de la rehausse : lignes 0-7 visibles.
+
+CONSOLE_BODY = (128, 96, 48)
+
+
+def console_side():
+    t = Tex(40)
+    t.plate(BRASS, BRASS_LT, BRASS_DK)
+    t.corner_rivets(BRASS_LT, BRASS_DK)
+    return t
+
+
+def console_front():
+    t = Tex(41)
+    t.plate(CONSOLE_BODY, BRASS, shade(CONSOLE_BODY, 0.7))
+    for y in range(4, 12, 2):                            # fentes d'aération
+        t.rect(4, y, 11, y, OUTLINE)
+    t.rivet(2, 2, BRASS_LT, BRASS_DK); t.rivet(12, 2, BRASS_LT, BRASS_DK)
+    return t
+
+
+def console_top(variant):
+    t = Tex(42)
+    t.plate(IRON_DK, IRON, (30, 30, 34), amp=0.04)
+    t.rect(0, 10, 15, 15, BRASS_DK)                      # partie cachée sous la rehausse
+    t.rect(0, 0, 15, 0, BRASS_LT)                        # bord avant en laiton
+    if variant == "gauges":                              # rangée de boutons et voyants
+        for i in range(4):
+            x = 2 + i * 3
+            t.rect(x, 3, x + 1, 4, OUTLINE); t.px(x, 3, (214, 160, 40)); t.px(x + 1, 3, (244, 204, 96))
+        for i in range(4):
+            x = 2 + i * 3
+            t.rect(x, 7, x + 1, 8, OUTLINE); t.px(x, 7, (150, 214, 74) if i % 2 else (176, 52, 40))
+    elif variant == "levers":                            # quatre leviers
+        for i in range(4):
+            x = 2 + i * 3
+            t.rect(x, 6, x + 1, 8, BRASS_DK); t.rect(x, 6, x + 1, 6, BRASS_LT)
+            t.rect(x, 2 if i % 2 else 3, x, 5, STEEL_LT)  # manche
+            t.px(x, 2 if i % 2 else 3, (186, 50, 38) if i % 2 else (150, 214, 74))
+    elif variant == "screens":                           # clavier et gros bouton d'arrêt d'urgence
+        for r in range(2):
+            for c in range(3):
+                x, y = 2 + c * 3, 2 + r * 3
+                t.rect(x, y, x + 1, y + 1, STEEL_DK); t.px(x, y, STEEL_LT)
+        t.disc(12, 5, 2.4, (140, 30, 26), OUTLINE)
+        t.px(11, 4, (232, 92, 72)); t.px(12, 4, (214, 70, 54))
+    return t
+
+
+def console_riser(variant):
+    t = Tex(43)
+    t.plate(IRON, IRON_LT, IRON_DK)
+    t.rect(0, 8, 15, 15, BRASS_DK)                       # hors de la face visible
+    if variant == "gauges":                              # trois grands cadrans
+        for i, cx in enumerate((3, 8, 13)):
+            dial(t, cx, 4, (cx + (1 if i % 2 else 0), 3))
+    elif variant == "levers":                            # grille d'interrupteurs et voyants
+        for r in range(2):
+            for c in range(4):
+                x, y = 2 + c * 3, 1 + r * 3
+                t.rect(x, y, x + 1, y + 1, OUTLINE)
+                t.px(x, y, (150, 214, 74) if (r + c) % 2 else (244, 204, 96))
+                t.px(x + 1, y + 1, STEEL_DK)
+    elif variant == "screens":                           # deux écrans avec courbes
+        for x0 in (1, 9):
+            t.rect(x0, 1, x0 + 5, 6, OUTLINE); t.rect(x0 + 1, 2, x0 + 4, 5, GLASS_DK)
+            for i, y in enumerate((5, 4, 4, 3)):
+                t.px(x0 + 1 + i, y, URANIUM)
+            t.px(x0 + 4, 2, URANIUM_LT)
+    return t
+
+
+CONSOLES = [
+    ("console_blank", "blank", "Pupitre vierge", "Blank Control Console"),
+    ("console_gauges", "gauges", "Pupitre à cadrans", "Gauge Control Console"),
+    ("console_levers", "levers", "Pupitre à leviers", "Lever Control Console"),
+    ("console_screens", "screens", "Pupitre à écrans", "Screen Control Console"),
+]
 
 
 # ------------------------------------------------------------ internes de cuve ---
@@ -385,6 +480,45 @@ def write_json(path, obj):
         f.write("\n")
 
 
+def write_loot(name):
+    write_json(f"{DATA}/{MOD}/loot_tables/blocks/{name}.json", {
+        "type": "minecraft:block",
+        "pools": [{"rolls": 1.0, "bonus_rolls": 0.0,
+                   "entries": [{"type": "minecraft:item", "name": f"{MOD}:{name}"}],
+                   "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+
+
+def console_model(variant):
+    """Bureau (y 0-8, toute la profondeur) + rehausse à l'arrière (y 8-16, z 10-16). Face avant = nord."""
+    def face(tex, uv=None, cull=None):
+        f = {"texture": f"#{tex}"}
+        if uv:
+            f["uv"] = uv
+        if cull:
+            f["cullface"] = cull
+        return f
+    return {
+        "parent": "minecraft:block/block",
+        "textures": {
+            "particle": f"{MOD}:block/console_side",
+            "side": f"{MOD}:block/console_side",
+            "front": f"{MOD}:block/console_front",
+            "top": f"{MOD}:block/console_top_{variant}",
+            "riser": f"{MOD}:block/console_riser_{variant}",
+        },
+        "elements": [
+            {"from": [0, 0, 0], "to": [16, 8, 16],
+             "faces": {"north": face("front", cull="north"), "south": face("side", cull="south"),
+                       "east": face("side", cull="east"), "west": face("side", cull="west"),
+                       "up": face("top"), "down": face("side", cull="down")}},
+            {"from": [0, 8, 10], "to": [16, 16, 16],
+             "faces": {"north": face("riser", [0, 0, 16, 8]), "south": face("side", cull="south"),
+                       "east": face("side", [10, 0, 16, 8], "east"), "west": face("side", [10, 0, 16, 8], "west"),
+                       "up": face("side", [0, 10, 16, 16], "up")}},
+        ],
+    }
+
+
 def check_against_core():
     """Chaque matériau déclaré dans :core doit avoir un bloc de paroi, et inversement."""
     import re
@@ -407,6 +541,11 @@ def main():
     shutil.rmtree(os.path.join(DATA, "minecraft"), ignore_errors=True)
 
     blocks = []   # (name, model_kind, hardness, fr, en)
+    console_side().save("console_side"); console_front().save("console_front")
+    for name, variant, nfr, nen in CONSOLES:
+        console_top(variant).save(f"console_top_{variant}")
+        console_riser(variant).save(f"console_riser_{variant}")
+        blocks.append((name, "console:" + variant, 4.0, nfr, nen))
 
     casing_fns = {"copper": casing_copper, "brass": casing_brass, "steel": casing_steel,
                   "lead": casing_lead, "concrete": casing_concrete}
@@ -422,7 +561,7 @@ def main():
     brass_bracket().save("brass_bracket")
     blocks.append(("brass_bracket", "all", 5.0, "Joint en laiton", "Brass Bracket"))
 
-    for i, kind in enumerate(FRAME_BY_KIND):
+    for i, kind in enumerate(PLATE_BY_KIND):
         name = f"{kind}_controller"
         controller(kind, 100 + i).save(name)
         blocks.append((name, "all", 6.0, f"Contrôleur — {KIND_FR[kind]}", f"{KIND_EN[kind]} Controller"))
@@ -444,6 +583,15 @@ def main():
     for name, model, _, nfr, nen in blocks:
         fr[f"block.{MOD}.{name}"] = nfr
         en[f"block.{MOD}.{name}"] = nen
+        if model.startswith("console:"):
+            variant = model.split(":")[1]
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
+                f"facing={d}": ({"model": f"{MOD}:block/{name}", "y": y} if y else {"model": f"{MOD}:block/{name}"})
+                for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
+            write_json(f"{ASSETS}/models/block/{name}.json", console_model(variant))
+            write_json(f"{ASSETS}/models/item/{name}.json", {"parent": f"{MOD}:block/{name}"})
+            write_loot(name)
+            continue
         write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {"": {"model": f"{MOD}:block/{name}"}}})
         if model == "all":
             write_json(f"{ASSETS}/models/block/{name}.json",
@@ -453,11 +601,7 @@ def main():
                        {"parent": "minecraft:block/cube_column",
                         "textures": {"end": f"{MOD}:block/{name}_top", "side": f"{MOD}:block/{name}_side"}})
         write_json(f"{ASSETS}/models/item/{name}.json", {"parent": f"{MOD}:block/{name}"})
-        write_json(f"{DATA}/{MOD}/loot_tables/blocks/{name}.json", {
-            "type": "minecraft:block",
-            "pools": [{"rolls": 1.0, "bonus_rolls": 0.0,
-                       "entries": [{"type": "minecraft:item", "name": f"{MOD}:{name}"}],
-                       "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+        write_loot(name)
     write_json(f"{ASSETS}/lang/fr_fr.json", fr)
     write_json(f"{ASSETS}/lang/en_us.json", en)
 
@@ -474,16 +618,18 @@ def main():
              "    /**",
              "     * Un bloc simple du mod.",
              "     *",
+             "     * @param console      vrai pour un pupitre : bloc orienté, en gradins, qui n'occulte pas ses voisins",
              "     * @param wallMaterial identifiant du matériau de core que ce bloc représente comme paroi de",
              "     *                     structure, ou null si ce n'est pas une paroi",
              "     */",
-             "    public record Entry(String name, float hardness, String wallMaterial) {",
+             "    public record Entry(String name, float hardness, String wallMaterial, boolean console) {",
              "    }", "",
              "    public static final List<Entry> BLOCKS = List.of("]
-    for i, (n, _, h, _, _) in enumerate(blocks):
+    for i, (n, model, h, _, _) in enumerate(blocks):
         mat = WALL_BLOCKS.get(n)
         mat_java = f'"{mat}"' if mat else "null"
-        lines.append(f'            new Entry("{n}", {h}F, {mat_java}){"," if i < len(blocks) - 1 else ""}')
+        console = "true" if model.startswith("console:") else "false"
+        lines.append(f'            new Entry("{n}", {h}F, {mat_java}, {console}){"," if i < len(blocks) - 1 else ""}')
     lines += ["    );", "", "    private BlockCatalog() {", "    }", "}", ""]
     with open(java_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
