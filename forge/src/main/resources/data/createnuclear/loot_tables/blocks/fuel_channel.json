@@ -7,7 +7,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "createnuclear:fuel_assembly"
+          "name": "createnuclear:fuel_channel"
         }
       ],
       "conditions": [

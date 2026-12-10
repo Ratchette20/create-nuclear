@@ -1,7 +1,0 @@
-{
-  "parent": "minecraft:block/cube_column",
-  "textures": {
-    "end": "createnuclear:block/fuel_assembly_top",
-    "side": "createnuclear:block/fuel_assembly_side"
-  }
-}
