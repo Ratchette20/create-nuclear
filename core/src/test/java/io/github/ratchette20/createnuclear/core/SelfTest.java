@@ -1,10 +1,18 @@
 package io.github.ratchette20.createnuclear.core;
 
+import io.github.ratchette20.createnuclear.core.multiblock.Cell;
+import io.github.ratchette20.createnuclear.core.multiblock.DetectionResult;
+import io.github.ratchette20.createnuclear.core.multiblock.InternalKind;
+import io.github.ratchette20.createnuclear.core.multiblock.MultiblockDetector;
+import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
+import io.github.ratchette20.createnuclear.core.multiblock.WorldView;
 import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
 import io.github.ratchette20.createnuclear.core.structure.Material;
 import io.github.ratchette20.createnuclear.core.structure.Materials;
+import io.github.ratchette20.createnuclear.core.structure.StructureKind;
 import io.github.ratchette20.createnuclear.core.structure.StructureStats;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -18,6 +26,7 @@ public final class SelfTest {
         materials();
         stats();
         reactor();
+        multiblocks();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -111,6 +120,151 @@ public final class SelfTest {
         ReactorSimulator empty = new ReactorSimulator(steel, 0, 10);
         run(empty, 0.0, 1.0, 20, 60);
         check(empty.thermalPowerMw() == 0, "sans combustible : puissance nulle");
+    }
+
+    // ------------------------------------------------------------------ multiblocs ---
+
+    /** Une grille de test : tout ce qui n'est pas posé est de l'air. */
+    private static final class Grid implements WorldView {
+        final Map<Vec3i, Cell> cells = new HashMap<>();
+
+        @Override
+        public Cell at(Vec3i pos) {
+            return cells.getOrDefault(pos, Cell.EMPTY);
+        }
+
+        void set(int x, int y, int z, Cell c) {
+            cells.put(new Vec3i(x, y, z), c);
+        }
+
+        /** Coque pleine de dimensions sx*sy*sz à partir de l'origine, d'un seul matériau. */
+        static Grid box(int sx, int sy, int sz, Cell wall) {
+            Grid g = new Grid();
+            for (int x = 0; x < sx; x++) {
+                for (int y = 0; y < sy; y++) {
+                    for (int z = 0; z < sz; z++) {
+                        if (x == 0 || x == sx - 1 || y == 0 || y == sy - 1 || z == 0 || z == sz - 1) {
+                            g.set(x, y, z, wall);
+                        }
+                    }
+                }
+            }
+            return g;
+        }
+    }
+
+    private static final Vec3i CTRL = new Vec3i(2, 0, 2);   // au centre de la face du bas d'une boîte de 5
+
+    private static Grid vessel5(Material wall) {
+        Grid g = Grid.box(5, 5, 5, Cell.wall(wall));
+        g.set(2, 0, 2, Cell.controller(StructureKind.REACTOR_VESSEL, m("steel")));
+        return g;
+    }
+
+    private static DetectionResult.Problem problemOf(DetectionResult r) {
+        return r instanceof DetectionResult.Invalid inv ? inv.problem() : null;
+    }
+
+    private static void multiblocks() {
+        // Cuve valide 5x5x5 : coque 98, intérieur 27.
+        Grid g = vessel5(m("steel"));
+        DetectionResult r = MultiblockDetector.detect(g, CTRL);
+        check(r instanceof DetectionResult.Valid, "cuve 5x5x5 reconnue (" + r + ")");
+        if (r instanceof DetectionResult.Valid v) {
+            check(v.interiorVolume() == 27 && v.shellBlocks() == 98, "volume 27, coque 98 (" + v.interiorVolume() + ", " + v.shellBlocks() + ")");
+            check(v.kind() == StructureKind.REACTOR_VESSEL, "type de structure déduit du contrôleur");
+            check(v.stats().maxPressureBar() == m("steel").maxPressureBar(), "limites de l'acier");
+        }
+
+        // Boîte non cubique, taille variable.
+        Grid wide = Grid.box(7, 4, 9, Cell.wall(m("steel")));
+        wide.set(3, 0, 4, Cell.controller(StructureKind.REACTOR_VESSEL, m("steel")));
+        check(MultiblockDetector.detect(wide, new Vec3i(3, 0, 4)) instanceof DetectionResult.Valid, "cuve 7x4x9 reconnue");
+
+        // Matériaux mixtes : le cuivre, la fenêtre et les ports fixent les limites.
+        Grid mixed = vessel5(m("steel"));
+        mixed.set(1, 4, 2, Cell.wall(m("copper")));
+        DetectionResult rm = MultiblockDetector.detect(mixed, CTRL);
+        check(rm instanceof DetectionResult.Valid vm && vm.stats().maxPressureBar() == m("copper").maxPressureBar(),
+                "une paroi de cuivre limite la pression à celle du cuivre");
+
+        Grid windowed = vessel5(m("steel"));
+        windowed.set(4, 2, 2, Cell.wall(m("glass")));
+        check(MultiblockDetector.detect(windowed, CTRL) instanceof DetectionResult.Valid vw
+                && vw.stats().maxPressureBar() == m("glass").maxPressureBar(), "une fenêtre devient le maillon faible");
+
+        // Ports : retrouvés avec leurs positions.
+        Grid ported = vessel5(m("steel"));
+        ported.set(0, 2, 2, Cell.port(m("brass")));
+        ported.set(4, 2, 2, Cell.port(m("brass")));
+        check(MultiblockDetector.detect(ported, CTRL) instanceof DetectionResult.Valid vp && vp.ports().size() == 2,
+                "deux ports détectés");
+
+        // Composants internes comptés, puis branchés sur la simulation.
+        Grid core = vessel5(m("steel"));
+        int fuel = 0;
+        for (int x = 1; x <= 3; x++) {
+            for (int z = 1; z <= 3; z++) {
+                core.set(x, 2, z, (x + z) % 2 == 0 ? Cell.internal(InternalKind.FUEL_ASSEMBLY) : Cell.internal(InternalKind.CONTROL_ROD));
+                if ((x + z) % 2 == 0) {
+                    fuel++;
+                }
+            }
+        }
+        DetectionResult rc = MultiblockDetector.detect(core, CTRL);
+        check(rc instanceof DetectionResult.Valid vc && vc.count(InternalKind.FUEL_ASSEMBLY) == fuel
+                && vc.count(InternalKind.CONTROL_ROD) == 9 - fuel, "assemblages et grappes comptés (" + fuel + " assemblages)");
+        if (rc instanceof DetectionResult.Valid vc) {
+            ReactorSimulator sim = new ReactorSimulator(vc.stats(), vc.count(InternalKind.FUEL_ASSEMBLY), 10);
+            ReactorSimulator.Status st = run(sim, 0.0, 1.0, 20, 900);
+            check(st == ReactorSimulator.Status.NORMAL && sim.thermalPowerMw() > 0,
+                    "la cuve détectée alimente la simulation (" + sim.thermalPowerMw() + " MW)");
+        }
+
+        // Erreurs précises.
+        Grid hole = vessel5(m("steel"));
+        hole.cells.remove(new Vec3i(4, 3, 2));
+        DetectionResult rh = MultiblockDetector.detect(hole, CTRL);
+        check(problemOf(rh) == DetectionResult.Problem.INCOMPLETE_SHELL
+                && ((DetectionResult.Invalid) rh).pos().equals(new Vec3i(4, 3, 2)), "trou signalé à sa position (" + rh + ")");
+
+        Grid blocked = vessel5(m("steel"));
+        blocked.set(2, 2, 2, Cell.wall(m("steel")));
+        check(problemOf(MultiblockDetector.detect(blocked, CTRL)) == DetectionResult.Problem.INTERIOR_BLOCKED, "bloc de coque à l'intérieur refusé");
+
+        Grid foreign = vessel5(m("steel"));
+        foreign.set(2, 2, 2, Cell.OTHER);
+        check(problemOf(MultiblockDetector.detect(foreign, CTRL)) == DetectionResult.Problem.INTERIOR_BLOCKED, "bloc étranger à l'intérieur refusé");
+
+        Grid twice = vessel5(m("steel"));
+        twice.set(2, 4, 2, Cell.controller(StructureKind.REACTOR_VESSEL, m("steel")));
+        check(problemOf(MultiblockDetector.detect(twice, CTRL)) == DetectionResult.Problem.MULTIPLE_CONTROLLERS, "deux contrôleurs refusés");
+
+        check(problemOf(MultiblockDetector.detect(vessel5(m("steel")), new Vec3i(0, 0, 0))) == DetectionResult.Problem.NOT_A_CONTROLLER,
+                "départ sur un bloc qui n'est pas un contrôleur refusé");
+
+        Grid flat = Grid.box(5, 2, 5, Cell.wall(m("steel")));
+        flat.set(2, 0, 2, Cell.controller(StructureKind.REACTOR_VESSEL, m("steel")));
+        check(problemOf(MultiblockDetector.detect(flat, new Vec3i(2, 0, 2))) == DetectionResult.Problem.TOO_SMALL, "boîte sans intérieur refusée");
+
+        Grid huge = Grid.box(16, 5, 5, Cell.wall(m("steel")));
+        huge.set(2, 0, 2, Cell.controller(StructureKind.REACTOR_VESSEL, m("steel")));
+        check(problemOf(MultiblockDetector.detect(huge, new Vec3i(2, 0, 2))) == DetectionResult.Problem.TOO_BIG, "boîte de 16 refusée pour une cuve (max 15)");
+
+        Grid bigTower = Grid.box(20, 20, 20, Cell.wall(m("concrete")));
+        bigTower.set(10, 0, 10, Cell.controller(StructureKind.COOLING_TOWER, m("steel")));
+        check(MultiblockDetector.detect(bigTower, new Vec3i(10, 0, 10)) instanceof DetectionResult.Valid, "une tour de 20 est acceptée (max 31)");
+
+        // Un bloc de coque accolé de l'extérieur agrandit la boîte : détecté comme coque incomplète.
+        Grid stray = vessel5(m("steel"));
+        stray.set(5, 2, 2, Cell.wall(m("steel")));
+        check(problemOf(MultiblockDetector.detect(stray, CTRL)) == DetectionResult.Problem.INCOMPLETE_SHELL, "bloc de coque en trop détecté");
+
+        // Seule la cuve accepte des composants internes.
+        Grid press = Grid.box(5, 5, 5, Cell.wall(m("steel")));
+        press.set(2, 0, 2, Cell.controller(StructureKind.PRESSURIZER, m("steel")));
+        press.set(2, 2, 2, Cell.internal(InternalKind.FUEL_ASSEMBLY));
+        check(problemOf(MultiblockDetector.detect(press, CTRL)) == DetectionResult.Problem.INTERNALS_NOT_ALLOWED, "combustible refusé dans un pressuriseur");
     }
 
     /** Secondes avant incident en fonctionnement sans refroidissement, ou -1 si aucun. */
