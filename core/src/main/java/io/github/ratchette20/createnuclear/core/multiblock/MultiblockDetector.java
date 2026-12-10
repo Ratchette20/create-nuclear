@@ -77,6 +77,9 @@ public final class MultiblockDetector {
         Map<Material, Integer> materials = new LinkedHashMap<>();
         Map<InternalKind, Integer> internals = new EnumMap<>(InternalKind.class);
         List<Vec3i> ports = new ArrayList<>();
+        int fuelLoaded = 0;
+        double enrichmentSum = 0;
+        double rodSum = 0;
         int controllers = 0;
         int interior = 0;
         int shellCount = 0;
@@ -107,6 +110,12 @@ public final class MultiblockDetector {
                                     return new DetectionResult.Invalid(INTERNALS_NOT_ALLOWED, p);
                                 }
                                 internals.merge(c.internal(), 1, Integer::sum);
+                                if (c.internal() == InternalKind.FUEL_CHANNEL && c.level() > 0) {
+                                    fuelLoaded++;
+                                    enrichmentSum += c.level();
+                                } else if (c.internal() == InternalKind.CONTROL_ROD) {
+                                    rodSum += c.level();
+                                }
                             }
                             default -> {
                                 return new DetectionResult.Invalid(INTERIOR_BLOCKED, p);
@@ -121,7 +130,47 @@ public final class MultiblockDetector {
         }
 
         StructureStats stats = StructureStats.of(materials);
+        int rods = internals.getOrDefault(InternalKind.CONTROL_ROD, 0);
         return new DetectionResult.Valid(kind, new Vec3i(minX, minY, minZ), new Vec3i(maxX, maxY, maxZ),
-                interior, shellCount, stats, internals, ports);
+                interior, shellCount, stats, internals, fuelLoaded, enrichmentSum,
+                rods == 0 ? 0 : rodSum / rods, ports);
+    }
+
+    /**
+     * Retrouve les contrôleurs de la structure dont fait partie un bloc de coque quelconque : c'est ce qui permet
+     * de cliquer n'importe où sur une structure. Renvoie au plus deux positions (assez pour distinguer
+     * « aucun », « un seul » et « plusieurs »).
+     */
+    public static List<Vec3i> findControllers(WorldView world, Vec3i anyShellBlock) {
+        List<Vec3i> found = new ArrayList<>();
+        if (!world.at(anyShellBlock).isShell()) {
+            return found;
+        }
+        int maxSide = 0;
+        for (StructureKind k : StructureKind.values()) {
+            maxSide = Math.max(maxSide, k.maxSide());
+        }
+        int cap = 6 * maxSide * maxSide;
+        Set<Vec3i> seen = new HashSet<>();
+        Deque<Vec3i> queue = new ArrayDeque<>();
+        seen.add(anyShellBlock);
+        queue.add(anyShellBlock);
+        while (!queue.isEmpty() && seen.size() <= cap) {
+            Vec3i p = queue.poll();
+            if (world.at(p).type() == Cell.Type.CONTROLLER) {
+                found.add(p);
+                if (found.size() == 2) {
+                    return found;
+                }
+            }
+            for (int[] d : NEIGHBORS) {
+                Vec3i n = p.offset(d[0], d[1], d[2]);
+                if (!seen.contains(n) && world.at(n).isShell()) {
+                    seen.add(n);
+                    queue.add(n);
+                }
+            }
+        }
+        return found;
     }
 }

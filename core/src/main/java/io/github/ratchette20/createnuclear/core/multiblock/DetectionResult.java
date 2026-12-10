@@ -15,7 +15,10 @@ public sealed interface DetectionResult {
      * @param interiorVolume nombre de cases à l'intérieur de la coque
      * @param shellBlocks    nombre de blocs de coque
      * @param stats          caractéristiques déduites des matériaux de la coque
-     * @param internals      nombre de composants internes par type
+     * @param internals      nombre de composants internes par type (emplacements de combustible vides compris)
+     * @param fuelLoaded     nombre d'emplacements de combustible chargés
+     * @param enrichmentSum  somme des enrichissements des assemblages chargés
+     * @param rodInsertion   insertion moyenne des grappes de contrôle (0 s'il n'y en a pas)
      * @param ports          positions des ports de fluide
      */
     record Valid(
@@ -26,10 +29,18 @@ public sealed interface DetectionResult {
             int shellBlocks,
             StructureStats stats,
             Map<InternalKind, Integer> internals,
+            int fuelLoaded,
+            double enrichmentSum,
+            double rodInsertion,
             List<Vec3i> ports) implements DetectionResult {
 
         public int count(InternalKind kind) {
             return internals.getOrDefault(kind, 0);
+        }
+
+        /** Enrichissement moyen des assemblages chargés, 0 s'il n'y en a aucun. */
+        public double averageEnrichment() {
+            return fuelLoaded == 0 ? 0 : enrichmentSum / fuelLoaded;
         }
     }
 

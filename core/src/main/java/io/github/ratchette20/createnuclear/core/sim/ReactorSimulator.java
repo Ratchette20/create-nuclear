@@ -1,5 +1,7 @@
 package io.github.ratchette20.createnuclear.core.sim;
 
+import io.github.ratchette20.createnuclear.core.multiblock.DetectionResult;
+import io.github.ratchette20.createnuclear.core.structure.StructureKind;
 import io.github.ratchette20.createnuclear.core.structure.StructureStats;
 
 /**
@@ -23,7 +25,19 @@ public final class ReactorSimulator {
     /** Constante de temps de la moyenne de puissance, en secondes. */
     public static final double DECAY_TIME_S = 600.0;
 
+    /** Puissance thermique d'un assemblage chargé à enrichissement 1, en MW. */
+    public static final double BASE_ASSEMBLY_MW = 10.0;
+
     public enum Status { NORMAL, OVERPRESSURE, OVERHEAT }
+
+    /** Simulateur d'une cuve détectée : assemblages chargés et enrichissement moyen tirés de la structure. */
+    public static ReactorSimulator of(DetectionResult.Valid vessel) {
+        if (vessel.kind() != StructureKind.REACTOR_VESSEL) {
+            throw new IllegalArgumentException("pas une cuve : " + vessel.kind());
+        }
+        double rated = BASE_ASSEMBLY_MW * Math.max(vessel.averageEnrichment(), 1e-9);
+        return new ReactorSimulator(vessel.stats(), vessel.fuelLoaded(), rated);
+    }
 
     private final StructureStats vessel;
     private final int fuelAssemblies;
