@@ -70,7 +70,7 @@ public final class McWorldView implements WorldView {
             return Cell.wall(material);
         }
         return switch (name) {
-            case "fuel_channel" -> Cell.internal(InternalKind.FUEL_CHANNEL, state.getValue(FuelChannelBlock.LOADED) ? 1.0 : 0.0);
+            case "fuel_channel" -> Cell.internal(InternalKind.FUEL_CHANNEL, FuelChannelBlock.tierOf(state).enrichment());
             case "control_rod" -> Cell.internal(InternalKind.CONTROL_ROD,
                     state.getValue(ControlRodBlock.INSERTION) / (double) ControlRodBlock.MAX_INSERTION);
             case "graphite_moderator" -> Cell.internal(InternalKind.MODERATOR);

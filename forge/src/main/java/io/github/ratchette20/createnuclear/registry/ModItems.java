@@ -4,6 +4,7 @@ import io.github.ratchette20.createnuclear.CreateNuclear;
 import io.github.ratchette20.createnuclear.item.AssemblyWrenchItem;
 import io.github.ratchette20.createnuclear.item.BlankRelayItem;
 import io.github.ratchette20.createnuclear.item.EncodedRelayItem;
+import io.github.ratchette20.createnuclear.core.fuel.FuelTier;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.DeferredRegister;
@@ -23,14 +24,40 @@ public final class ModItems {
             () -> new BlankRelayItem(new Item.Properties()));
     public static final RegistryObject<Item> NETWORK_RELAY = ITEMS.register(ItemCatalog.NETWORK_RELAY,
             () -> new EncodedRelayItem(new Item.Properties().stacksTo(16)));
-    public static final RegistryObject<Item> FUEL_ASSEMBLY = ITEMS.register(ItemCatalog.FUEL_ASSEMBLY,
+    public static final RegistryObject<Item> FUEL_ASSEMBLY_NATURAL = ITEMS.register(ItemCatalog.FUEL_ASSEMBLY_NATURAL,
             () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> FUEL_ASSEMBLY_LOW = ITEMS.register(ItemCatalog.FUEL_ASSEMBLY_LOW,
+            () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> FUEL_ASSEMBLY_HIGH = ITEMS.register(ItemCatalog.FUEL_ASSEMBLY_HIGH,
+            () -> new Item(new Item.Properties()));
+
+    /** L'assemblage de combustible d'un niveau (null pour NONE). */
+    public static Item fuelAssembly(FuelTier tier) {
+        return switch (tier) {
+            case NATURAL -> FUEL_ASSEMBLY_NATURAL.get();
+            case LOW -> FUEL_ASSEMBLY_LOW.get();
+            case HIGH -> FUEL_ASSEMBLY_HIGH.get();
+            case NONE -> null;
+        };
+    }
+
+    /** Le niveau d'un assemblage tenu en main, ou NONE si ce n'est pas du combustible. */
+    public static FuelTier tierOf(net.minecraft.world.item.ItemStack stack) {
+        for (FuelTier tier : FuelTier.values()) {
+            Item item = fuelAssembly(tier);
+            if (item != null && stack.is(item)) {
+                return tier;
+            }
+        }
+        return FuelTier.NONE;
+    }
 
     private ModItems() {
     }
 
     public static List<RegistryObject<Item>> all() {
-        return List.of(ASSEMBLY_WRENCH, NETWORK_RELAY_BLANK, NETWORK_RELAY, FUEL_ASSEMBLY);
+        return List.of(ASSEMBLY_WRENCH, NETWORK_RELAY_BLANK, NETWORK_RELAY,
+                FUEL_ASSEMBLY_NATURAL, FUEL_ASSEMBLY_LOW, FUEL_ASSEMBLY_HIGH);
     }
 
     public static void register(IEventBus modBus) {

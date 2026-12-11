@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "createnuclear:block/fuel_channel_natural_top",
+    "side": "createnuclear:block/fuel_channel_natural_side"
+  }
+}

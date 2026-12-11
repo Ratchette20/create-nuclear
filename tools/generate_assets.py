@@ -53,6 +53,13 @@ PANE_DK = (30, 90, 150)
 URANIUM = (150, 214, 74)
 URANIUM_LT = (208, 244, 128)
 URANIUM_DK = (72, 118, 40)
+# Pastilles par niveau : naturel (olive terne), enrichi (vert), très enrichi (turquoise lumineux)
+PELLET = {1: ((142, 158, 84), (180, 192, 118), (84, 96, 48)),
+          2: (URANIUM, URANIUM_LT, URANIUM_DK),
+          3: ((96, 236, 196), (170, 252, 226), (40, 150, 126))}
+TIER_LABEL = {0: "empty", 1: "natural", 2: "low", 3: "high"}
+TIER_FR = {1: "naturel", 2: "enrichi", 3: "très enrichi"}
+TIER_EN = {1: "Natural", 2: "Enriched", 3: "Highly Enriched"}
 WATER = (74, 128, 148)
 WATER_DK = (44, 84, 104)
 WATER_LT = (122, 176, 190)
@@ -386,9 +393,11 @@ CONSOLES = [
 
 # ------------------------------------------------------------ internes de cuve ---
 
-def fuel_channel_side(loaded):
+def fuel_channel_side(tier):
     """Emplacement de combustible : un fourreau d'acier, vide (fentes sombres) ou chargé (crayons verts)."""
-    t = Tex(30 if loaded else 36)
+    loaded = tier > 0
+    base, lt, dk = PELLET[tier] if loaded else (None, None, None)
+    t = Tex(30 + tier if loaded else 36)
     t.fill_noise((46, 52, 44) if loaded else (40, 44, 42), 0.05)
     for x0 in (2, 6, 10):
         for y in range(16):
@@ -399,8 +408,8 @@ def fuel_channel_side(loaded):
         if loaded:                                    # pastilles de combustible
             for y in range(2, 14):
                 if y % 3 != 0:
-                    t.px(x0, y, URANIUM_LT if y % 2 else URANIUM)
-                    t.px(x0 + 1, y, URANIUM_DK)
+                    t.px(x0, y, lt if y % 2 else base)
+                    t.px(x0 + 1, y, dk)
     for x in range(16):                               # grilles d'espacement
         for y in (0, 1, 7, 8, 14, 15):
             t.px(x, y, STEEL_DK if y in (1, 8, 15) else STEEL)
@@ -411,8 +420,10 @@ def fuel_channel_side(loaded):
     return t
 
 
-def fuel_channel_top(loaded):
-    t = Tex(31 if loaded else 37)
+def fuel_channel_top(tier):
+    loaded = tier > 0
+    base, lt, dk = PELLET[tier] if loaded else (None, None, None)
+    t = Tex(31 + tier if loaded else 37)
     t.fill_noise(STEEL_DK, 0.05)
     for cx in range(4):
         for cy in range(4):
@@ -420,9 +431,9 @@ def fuel_channel_top(loaded):
             t.rect(x, y, x + 3, y + 3, STEEL_DK)
             t.rect(x, y, x + 3, y, OUTLINE); t.rect(x, y, x, y + 3, OUTLINE)
             if loaded:
-                t.rect(x + 1, y + 1, x + 2, y + 2, URANIUM)
-                t.px(x + 1, y + 1, URANIUM_LT)
-                t.px(x + 2, y + 2, URANIUM_DK)
+                t.rect(x + 1, y + 1, x + 2, y + 2, base)
+                t.px(x + 1, y + 1, lt)
+                t.px(x + 2, y + 2, dk)
             else:
                 t.rect(x + 1, y + 1, x + 2, y + 2, GLASS_DK)
     return t
@@ -566,7 +577,7 @@ def item_network_relay(encoded):
     return t
 
 
-def item_fuel_assembly():
+def item_fuel_assembly(tier):
     """Assemblage de combustible : un faisceau de crayons à pastilles vertes entre deux embouts de laiton."""
     t = ItemTex()
     for x0 in (3, 6, 9):
@@ -574,8 +585,8 @@ def item_fuel_assembly():
         t.rect(x0 + 1, 3, x0 + 1, 13, STEEL_DK)
         for y in range(5, 12):
             if y % 3 != 0:
-                t.set(x0, y, URANIUM_LT if y % 2 else URANIUM)
-                t.set(x0 + 1, y, URANIUM_DK)
+                t.set(x0, y, PELLET[tier][1] if y % 2 else PELLET[tier][0])
+                t.set(x0 + 1, y, PELLET[tier][2])
         t.rect(x0, 2, x0 + 1, 2, BRASS_LT); t.rect(x0, 14, x0 + 1, 14, BRASS_DK)
     t.rect(2, 8, 11, 8, STEEL_DK); t.rect(2, 9, 11, 9, STEEL)
     return t
@@ -585,7 +596,9 @@ ITEMS = [   # (nom, fonction, français, anglais)
     ("assembly_wrench", item_assembly_wrench, "Clé d'assemblage", "Assembly Wrench"),
     ("network_relay_blank", lambda: item_network_relay(False), "Relais réseau vierge", "Blank Network Relay"),
     ("network_relay", lambda: item_network_relay(True), "Relais réseau", "Network Relay"),
-    ("fuel_assembly", item_fuel_assembly, "Assemblage de combustible", "Fuel Assembly"),
+    ("fuel_assembly_natural", lambda: item_fuel_assembly(1), "Assemblage de combustible naturel", "Natural Fuel Assembly"),
+    ("fuel_assembly_low", lambda: item_fuel_assembly(2), "Assemblage de combustible enrichi", "Enriched Fuel Assembly"),
+    ("fuel_assembly_high", lambda: item_fuel_assembly(3), "Assemblage de combustible très enrichi", "Highly Enriched Fuel Assembly"),
 ]
 
 MESSAGES_FR = {
@@ -729,10 +742,9 @@ def main():
     fluid_port().save("fluid_port")
     blocks.append(("fluid_port", "all", 5.0, "Port de fluide", "Fluid Port"))
 
-    for loaded in (False, True):
-        label = "loaded" if loaded else "empty"
-        fuel_channel_side(loaded).save(f"fuel_channel_{label}_side")
-        fuel_channel_top(loaded).save(f"fuel_channel_{label}_top")
+    for tier, label in TIER_LABEL.items():
+        fuel_channel_side(tier).save(f"fuel_channel_{label}_side")
+        fuel_channel_top(tier).save(f"fuel_channel_{label}_top")
     blocks.append(("fuel_channel", "fuel_channel", 4.0, "Emplacement de combustible", "Fuel Channel"))
     control_rod_side().save("control_rod_side")
     for level in range(5):
@@ -758,14 +770,13 @@ def main():
                 for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
             write_json(f"{ASSETS}/models/block/{name}.json", console_model(model.split(":")[1]))
         elif model == "fuel_channel":
-            for label in ("empty", "loaded"):
+            for label in TIER_LABEL.values():
                 write_json(f"{ASSETS}/models/block/fuel_channel_{label}.json",
                            {"parent": "minecraft:block/cube_column",
                             "textures": {"end": f"{MOD}:block/fuel_channel_{label}_top",
                                          "side": f"{MOD}:block/fuel_channel_{label}_side"}})
             write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
-                "loaded=false": {"model": f"{MOD}:block/fuel_channel_empty"},
-                "loaded=true": {"model": f"{MOD}:block/fuel_channel_loaded"}}})
+                f"tier={tier}": {"model": f"{MOD}:block/fuel_channel_{label}"} for tier, label in TIER_LABEL.items()}})
             item_parent = f"{MOD}:block/fuel_channel_empty"
         elif model == "control_rod":
             for level in range(5):

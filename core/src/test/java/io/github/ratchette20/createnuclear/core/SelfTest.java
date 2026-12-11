@@ -13,6 +13,7 @@ import io.github.ratchette20.createnuclear.core.network.StructureBinding;
 import io.github.ratchette20.createnuclear.core.network.StructureManager;
 import io.github.ratchette20.createnuclear.core.network.Telemetry;
 import io.github.ratchette20.createnuclear.core.circuit.Alternator;
+import io.github.ratchette20.createnuclear.core.fuel.FuelTier;
 import io.github.ratchette20.createnuclear.core.circuit.CircuitGraph;
 import io.github.ratchette20.createnuclear.core.circuit.PlantSimulator;
 import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
@@ -42,6 +43,7 @@ public final class SelfTest {
         relays();
         circuits();
         turbines();
+        fuelTiers();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -493,6 +495,22 @@ public final class SelfTest {
         }
     }
 
+
+
+    private static void fuelTiers() {
+        check(FuelTier.NONE.energyGj() == 0 && !FuelTier.NONE.isLoaded(), "pas de combustible : pas d'énergie");
+        check(FuelTier.NATURAL.energyGj() < FuelTier.LOW.energyGj() && FuelTier.LOW.energyGj() < FuelTier.HIGH.energyGj(),
+                "plus enrichi : plus d'énergie");
+        check(FuelTier.fromIndex(2) == FuelTier.LOW && FuelTier.fromIndex(99) == FuelTier.HIGH, "index borné");
+        // L'enrichissement doit rester rentable (pas de perte énorme) sans être gratuit.
+        for (FuelTier t : new FuelTier[] {FuelTier.NATURAL, FuelTier.LOW}) {
+            FuelTier up = t.next().orElseThrow();
+            double ratio = up.energyGj() / (t.inputsForNextTier() * t.energyGj());
+            System.out.println("  " + t + " -> " + up + " : x" + ratio + " d'énergie par assemblage consommé");
+            check(ratio >= 0.9 && ratio <= 2.0, "enrichir " + t + " -> " + up + " reste équilibré (" + ratio + ")");
+        }
+        check(FuelTier.HIGH.next().isEmpty() && FuelTier.HIGH.inputsForNextTier() == 0, "pas de niveau au-delà du dernier");
+    }
 
     private static void turbines() {
         StructureStats steel = StructureStats.of(m("steel"));

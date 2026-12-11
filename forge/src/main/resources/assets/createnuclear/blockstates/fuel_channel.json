@@ -1,10 +1,16 @@
 {
   "variants": {
-    "loaded=false": {
+    "tier=0": {
       "model": "createnuclear:block/fuel_channel_empty"
     },
-    "loaded=true": {
-      "model": "createnuclear:block/fuel_channel_loaded"
+    "tier=1": {
+      "model": "createnuclear:block/fuel_channel_natural"
+    },
+    "tier=2": {
+      "model": "createnuclear:block/fuel_channel_low"
+    },
+    "tier=3": {
+      "model": "createnuclear:block/fuel_channel_high"
     }
   }
 }

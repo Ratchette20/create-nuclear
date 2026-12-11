@@ -154,3 +154,9 @@ un circuit qui partage température, pression et fluide. Générateur de vapeur 
 max, 1 bar, le fluide part en vapeur. Le maillon le plus faible (structure ou tuyau) fixe la pression/température max ;
 au-delà, fuite. La turbine (`TURBINE`, nouveau contrôleur) prélève la vapeur selon sa vanne et fournit une puissance d'arbre ;
 `Alternator` la convertit en électricité. Pas encore branché dans les blocs Forge.
+
+## Niveaux de combustible
+
+Trois assemblages : naturel (enrichissement 0,2), enrichi (0,5), très enrichi (1,0), reconnaissables à la couleur des
+pastilles (olive, vert, turquoise). Passer au niveau suivant coûte 3 assemblages du niveau courant (équilibre testé :
+chaque étape rend 1,0 à 1,2 fois l'énergie consommée). L'emplacement de combustible a 4 états (vide + 3 niveaux).
