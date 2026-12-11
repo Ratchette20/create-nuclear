@@ -84,10 +84,15 @@ public final class CircuitGraph {
         if (n == null) {
             throw new IllegalArgumentException("structure inconnue : " + id);
         }
-        int sides = n.kind() == StructureKind.STEAM_GENERATOR ? 2 : 1;
+        int sides = isExchanger(n.kind()) ? 2 : 1;
         if (side < 0 || side >= sides) {
             throw new IllegalArgumentException(id + " n'a pas de côté " + side);
         }
+    }
+
+    /** Générateur de vapeur et condenseur : deux côtés, deux circuits, seule la chaleur passe. */
+    public static boolean isExchanger(StructureKind kind) {
+        return kind == StructureKind.STEAM_GENERATOR || kind == StructureKind.CONDENSER;
     }
 
     static String key(String node, int side) {
@@ -99,7 +104,7 @@ public final class CircuitGraph {
         Map<String, String> parent = new HashMap<>();
         for (Node n : nodes.values()) {
             parent.put(key(n.id(), 0), key(n.id(), 0));
-            if (n.kind() == StructureKind.STEAM_GENERATOR) {
+            if (isExchanger(n.kind())) {
                 parent.put(key(n.id(), 1), key(n.id(), 1));
             }
         }
@@ -139,8 +144,8 @@ public final class CircuitGraph {
                     tMax = n.stats().maxTemperatureC();
                     tWeak = "structure:" + n.id();
                 }
-                if (counted.add(n.id()) || n.kind() == StructureKind.STEAM_GENERATOR) {
-                    volume += n.kind() == StructureKind.STEAM_GENERATOR ? Math.max(1, n.volume() / 2) : n.volume();
+                if (counted.add(n.id()) || isExchanger(n.kind())) {
+                    volume += isExchanger(n.kind()) ? Math.max(1, n.volume() / 2) : n.volume();
                 }
             }
             for (Pipe p : mine) {

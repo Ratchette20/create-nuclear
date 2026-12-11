@@ -145,3 +145,12 @@ longtemps. Tout se règle avec `BASE_LIFETIME_S` et `BURNUP_PENALTY` dans `React
 5. Uranium (minerai), enrichissement (chaîne de machines), combustible usé, eau lourde, acier ; recettes de craft + JEI.
 6. Vrai mécanisme des barres de contrôle, sécurités (arrêt d'urgence, fuite, surpression) ; scènes Ponder des circuits.
 7. Compilation et test en jeu du module Forge ; équilibrage ; portage 1.19.2.
+
+## Circuits et turbine (cœur de simulation)
+
+`core/circuit` : `CircuitGraph` (structures + tuyaux par matériau) et `PlantSimulator`. Structures reliées par des tuyaux =
+un circuit qui partage température, pression et fluide. Générateur de vapeur et condenseur sont des échangeurs à deux côtés
+(seule la chaleur passe). Circuit fermé : pression = vapeur saturante ou consigne du pressuriseur ; circuit ouvert : 100 °C
+max, 1 bar, le fluide part en vapeur. Le maillon le plus faible (structure ou tuyau) fixe la pression/température max ;
+au-delà, fuite. La turbine (`TURBINE`, nouveau contrôleur) prélève la vapeur selon sa vanne et fournit une puissance d'arbre ;
+`Alternator` la convertit en électricité. Pas encore branché dans les blocs Forge.

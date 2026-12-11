@@ -248,6 +248,7 @@ WALL_BLOCKS = {
     "steam_generator_controller": "steel",
     "condenser_controller": "steel",
     "cooling_tower_controller": "steel",
+    "turbine_controller": "steel",
 }
 
 # --------------------------------------------------------------- contrôleurs ---
@@ -257,6 +258,7 @@ PLATE_BY_KIND = {                     # plaque d'identification : la couleur dit
     "steam_generator": (226, 228, 220),
     "condenser": WATER_LT,
     "cooling_tower": CONCRETE_LT,
+    "turbine": (232, 168, 64),
 }
 CREAM = (226, 218, 188)
 
@@ -623,10 +625,10 @@ MESSAGES_EN = {
 # ------------------------------------------------------------------ catalogue ---
 KIND_FR = {"reactor_vessel": "Cuve du réacteur", "pressurizer": "Pressuriseur",
            "steam_generator": "Générateur de vapeur", "condenser": "Condenseur",
-           "cooling_tower": "Tour aéroréfrigérante"}
+           "cooling_tower": "Tour aéroréfrigérante", "turbine": "Turbine"}
 KIND_EN = {"reactor_vessel": "Reactor Vessel", "pressurizer": "Pressurizer",
            "steam_generator": "Steam Generator", "condenser": "Condenser",
-           "cooling_tower": "Cooling Tower"}
+           "cooling_tower": "Cooling Tower", "turbine": "Turbine"}
 MAT_FR = {"copper": "cuivre", "brass": "laiton", "steel": "acier", "lead": "plomb", "concrete": "béton"}
 MAT_EN = {"copper": "Copper", "brass": "Brass", "steel": "Steel", "lead": "Lead", "concrete": "Concrete"}
 

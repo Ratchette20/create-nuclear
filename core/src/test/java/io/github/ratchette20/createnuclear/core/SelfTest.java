@@ -12,6 +12,7 @@ import io.github.ratchette20.createnuclear.core.network.Relay;
 import io.github.ratchette20.createnuclear.core.network.StructureBinding;
 import io.github.ratchette20.createnuclear.core.network.StructureManager;
 import io.github.ratchette20.createnuclear.core.network.Telemetry;
+import io.github.ratchette20.createnuclear.core.circuit.Alternator;
 import io.github.ratchette20.createnuclear.core.circuit.CircuitGraph;
 import io.github.ratchette20.createnuclear.core.circuit.PlantSimulator;
 import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
@@ -40,6 +41,7 @@ public final class SelfTest {
         findControllers();
         relays();
         circuits();
+        turbines();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -468,17 +470,21 @@ public final class SelfTest {
 
 
     private static CircuitGraph pwr(Material pipe) {
+        return pwr(pipe, 100);
+    }
+
+    private static CircuitGraph pwr(Material pipe, int towerVolume) {
         StructureStats steel = StructureStats.of(m("steel"));
         return new CircuitGraph()
                 .addNode("R", StructureKind.REACTOR_VESSEL, steel, 27)
                 .addNode("P", StructureKind.PRESSURIZER, steel, 9)
                 .addNode("SG", StructureKind.STEAM_GENERATOR, steel, 27)
                 .addNode("C", StructureKind.CONDENSER, StructureStats.of(m("brass")), 27)
-                .addNode("T", StructureKind.COOLING_TOWER, StructureStats.of(m("concrete")), 100)
+                .addNode("T", StructureKind.COOLING_TOWER, StructureStats.of(m("concrete")), towerVolume)
                 .connect("R", 0, "P", 0, pipe)
                 .connect("R", 0, "SG", 0, pipe)
                 .connect("SG", 1, "C", 0, pipe)
-                .connect("C", 0, "T", 0, pipe);
+                .connect("C", 1, "T", 0, pipe);
     }
 
     private static void plantRun(PlantSimulator plant, int seconds) {
@@ -487,20 +493,51 @@ public final class SelfTest {
         }
     }
 
+
+    private static void turbines() {
+        StructureStats steel = StructureStats.of(m("steel"));
+        // Circuit à deux boucles + turbine sur le secondaire.
+        CircuitGraph g = pwr(m("steel"), 30).addNode("U", StructureKind.TURBINE, steel, 20)
+                .connect("SG", 1, "U", 0, m("steel"));
+        check(g.circuits().size() == 3 && g.circuits().stream().anyMatch(c -> c.contains("U", 0) && c.contains("C", 0)),
+                "la turbine rejoint le circuit secondaire");
+        PlantSimulator closed = new PlantSimulator(g);
+        closed.addReactor("R", new ReactorSimulator(steel, 16, 10));
+        closed.setRods("R", 0.0);
+        plantRun(closed, 3600);
+        check(closed.shaftKw("U") == 0, "vanne fermée : rien sur l'arbre");
+        double tempClosed = closed.read("U").temperatureC();
+
+        PlantSimulator running = new PlantSimulator(g);
+        running.addReactor("R", new ReactorSimulator(steel, 16, 10));
+        running.setRods("R", 0.0);
+        running.setValve("U", 1.0);
+        plantRun(running, 3600);
+        double shaft = running.shaftKw("U");
+        System.out.println("  turbine : " + shaft + " kW, secondaire " + running.read("U").temperatureC() + " °C");
+        check(running.read("U").temperatureC() <= tempClosed + 1e-9, "la turbine prélève de la chaleur au circuit");
+        check(shaft > 100, "turbine ouverte sur un circuit chaud : de la puissance sur l'arbre (" + shaft + " kW)");
+        double electric = new Alternator().electricKw(shaft);
+        check(shaft >= 0 && electric <= shaft && Math.abs(electric - shaft * 0.92) < 1e-9,
+                "l'alternateur perd un peu de puissance (" + shaft + " -> " + electric + " kW)");
+        check(throwsIllegalArgument(() -> new Alternator(1.5)), "rendement > 1 refusé");
+        check(throwsIllegalArgument(() -> running.setValve("R", 1.0)), "la vanne n'existe que sur une turbine");
+    }
+
     private static void circuits() {
         StructureStats steel = StructureStats.of(m("steel"));
         // Deux circuits (primaire, secondaire), tous deux fermés ; la limite est celle du maillon faible.
         CircuitGraph g = pwr(m("steel"));
         var list = g.circuits();
-        check(list.size() == 2 && list.stream().allMatch(CircuitGraph.Circuit::closed),
-                "centrale à deux circuits : 2 circuits fermés (" + list.size() + ")");
+        check(list.size() == 3 && list.stream().allMatch(CircuitGraph.Circuit::closed),
+                "centrale à deux circuits + refroidissement : 3 circuits fermés (" + list.size() + ")");
         CircuitGraph weak = pwr(m("copper"));
         var primary = weak.circuits().stream().filter(c -> c.contains("R", 0)).findFirst().orElseThrow();
-        var secondary = weak.circuits().stream().filter(c -> c.contains("C", 0)).findFirst().orElseThrow();
+        var secondary = weak.circuits().stream().filter(c -> c.contains("T", 0)).findFirst().orElseThrow();
         check(primary.maxPressureBar() == m("copper").maxPressureBar() && primary.weakestPressure().equals("pipe:copper"),
                 "un tuyau en cuivre limite le circuit primaire à sa pression");
         check(secondary.weakestPressure().equals("structure:T"),
-                "au secondaire, la tour en béton est le maillon faible (" + secondary.maxPressureBar() + " bar)");
+                "au refroidissement, la tour en béton est le maillon faible (" + secondary.maxPressureBar() + " bar)");
         check(throwsIllegalArgument(() -> g.connect("R", 1, "P", 0, m("steel"))), "côté inexistant refusé");
 
         // Fonctionnement normal : le primaire partage pression et chaleur, le secondaire reçoit par l'échangeur.
@@ -559,15 +596,16 @@ public final class SelfTest {
         CircuitGraph bwr = new CircuitGraph()
                 .addNode("R", StructureKind.REACTOR_VESSEL, steel, 27)
                 .addNode("C", StructureKind.CONDENSER, StructureStats.of(m("brass")), 27)
+                .addNode("T", StructureKind.COOLING_TOWER, StructureStats.of(m("concrete")), 100)
                 .connect("R", 0, "C", 0, m("steel"))
-                .connect("C", 0, "R", 0, m("steel"));
+                .connect("C", 1, "T", 0, m("steel"));
         PlantSimulator b = new PlantSimulator(bwr);
         b.addReactor("R", new ReactorSimulator(steel, 8, 10));
         b.setRods("R", 0.0);
         plantRun(b, 3600);
         double t = b.read("R").temperatureC();
-        check(bwr.circuits().size() == 1 && Math.abs(b.read("C").pressureBar() - Math.max(1, Math.pow(t / 100, 4))) < 1e-9,
-                "BWR : un circuit, pression = saturation (" + t + " °C)");
+        check(bwr.circuits().size() == 2 && Math.abs(b.read("C").pressureBar() - Math.max(1, Math.pow(t / 100, 4))) < 1e-9,
+                "BWR : circuit de vapeur + refroidissement, pression = saturation (" + t + " °C)");
     }
 
     private static ReactorSimulator.Status run(ReactorSimulator sim, double rod, double flow, double coolantC, int seconds) {

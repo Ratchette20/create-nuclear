@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * Fait vivre une centrale : chaque circuit a une température, une pression et une quantité de fluide partagées
  * par toutes ses structures. Les cuves y déposent leur chaleur, l'échangeur la passe du primaire au secondaire,
- * le condenseur et la tour la rejettent. Le pressuriseur maintient la pression d'un circuit fermé.
+ * le condenseur la passe du circuit de vapeur au circuit de refroidissement, la tour la rejette dans l'air. Le pressuriseur maintient la pression d'un circuit fermé.
  * Simplifications : un seul fluide (eau), pas de turbine pour l'instant (la vapeur n'est pas encore consommée).
  */
 public final class PlantSimulator {
@@ -25,6 +25,12 @@ public final class PlantSimulator {
     public static final double EXCHANGER_KW_PER_K_BLOCK = 40.0;
     public static final double TOWER_KW_PER_K_BLOCK = 30.0;
     public static final double CONDENSER_KW_PER_K_BLOCK = 15.0;
+    /** Prise de vapeur d'une turbine, kW par kelvin au-dessus de 100 °C et par case, vanne ouverte. */
+    public static final double TURBINE_KW_PER_K_BLOCK = 25.0;
+    /** Rendement réel = cette part du rendement de Carnot (pertes mécaniques, frottements...). */
+    public static final double TURBINE_CARNOT_SHARE = 0.6;
+    /** Température de la source froide de la turbine (eau du condenseur), en °C. */
+    public static final double COLD_SINK_C = 35.0;
     /** Chaleur latente de vaporisation de l'eau, kJ/kg (1 kg ≈ 1 mB). */
     public static final double LATENT_KJ_PER_MB = 2.257;
     /** Pression de consigne par défaut d'un pressuriseur, en bar. */
@@ -56,6 +62,8 @@ public final class PlantSimulator {
     private final Map<String, ReactorSimulator> reactors = new HashMap<>();
     private final Map<String, Double> rods = new HashMap<>();
     private final Map<String, Double> setpoints = new HashMap<>();
+    private final Map<String, Double> valves = new HashMap<>();
+    private final Map<String, Double> shaftKw = new HashMap<>();
     private final Map<String, ReactorSimulator.Status> reactorStatus = new HashMap<>();
 
     public PlantSimulator(CircuitGraph graph) {
@@ -83,6 +91,17 @@ public final class PlantSimulator {
     public void setSetpoint(String pressurizerId, double bar) {
         requireKind(pressurizerId, StructureKind.PRESSURIZER);
         setpoints.put(pressurizerId, bar);
+    }
+
+    /** Vanne d'admission d'une turbine : 0 (fermée) à 1 (grande ouverte). Fermée par défaut. */
+    public void setValve(String turbineId, double opening) {
+        requireKind(turbineId, StructureKind.TURBINE);
+        valves.put(turbineId, Math.max(0, Math.min(1, opening)));
+    }
+
+    /** Puissance mécanique sur l'arbre de la turbine au dernier pas, en kW. */
+    public double shaftKw(String turbineId) {
+        return shaftKw.getOrDefault(turbineId, 0.0);
     }
 
     /** Débit des pompes du circuit qui contient ce côté de structure, de 0 à 1. */
@@ -123,17 +142,20 @@ public final class PlantSimulator {
         // 2. Échangeurs, condenseurs, tours.
         for (Node n : graph.nodes().values()) {
             switch (n.kind()) {
-                case STEAM_GENERATOR -> {
-                    State p = states[circuitIndex(n.id(), 0)];
-                    State q = states[circuitIndex(n.id(), 1)];
-                    double flow = Math.min(p.flow * fluidFraction(p), q.flow * fluidFraction(q));
-                    double kw = n.stats().heatTransfer() * EXCHANGER_KW_PER_K_BLOCK * n.volume() * flow
-                            * (p.temperatureC - q.temperatureC);
-                    p.heatInKw -= kw;
-                    q.heatInKw += kw;
-                }
+                case STEAM_GENERATOR -> exchange(n, EXCHANGER_KW_PER_K_BLOCK);
+                case CONDENSER -> exchange(n, CONDENSER_KW_PER_K_BLOCK);
                 case COOLING_TOWER -> reject(n, TOWER_KW_PER_K_BLOCK);
-                case CONDENSER -> reject(n, CONDENSER_KW_PER_K_BLOCK);
+                case TURBINE -> {
+                    State s = states[circuitIndex(n.id(), 0)];
+                    double hot = Math.max(0, s.temperatureC - 100.0);
+                    double carnot = s.temperatureC > 100.0
+                            ? 1.0 - (COLD_SINK_C + 273.15) / (s.temperatureC + 273.15) : 0.0;
+                    double drawKw = TURBINE_KW_PER_K_BLOCK * n.volume() * hot * valves.getOrDefault(n.id(), 0.0)
+                            * s.flow * fluidFraction(s);
+                    double work = drawKw * TURBINE_CARNOT_SHARE * carnot;
+                    shaftKw.put(n.id(), work);
+                    s.heatInKw -= work;   // seule la part convertie en travail quitte le circuit
+                }
                 default -> { }
             }
         }
@@ -141,6 +163,16 @@ public final class PlantSimulator {
         for (Circuit c : circuits) {
             advance(c, states[c.index()], dt);
         }
+    }
+
+    /** Échangeur : la chaleur passe du côté 0 (chaud) au côté 1 sans mélange des fluides. */
+    private void exchange(Node n, double kwPerKBlock) {
+        State hot = states[circuitIndex(n.id(), 0)];
+        State cold = states[circuitIndex(n.id(), 1)];
+        double flow = Math.min(hot.flow * fluidFraction(hot), cold.flow * fluidFraction(cold));
+        double kw = n.stats().heatTransfer() * kwPerKBlock * n.volume() * flow * (hot.temperatureC - cold.temperatureC);
+        hot.heatInKw -= kw;
+        cold.heatInKw += kw;
     }
 
     private void reject(Node n, double kwPerKBlock) {
