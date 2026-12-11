@@ -28,6 +28,15 @@ public enum StructureKind {
         return id;
     }
 
+    public static java.util.Optional<StructureKind> fromId(String id) {
+        for (StructureKind k : values()) {
+            if (k.id.equals(id)) {
+                return java.util.Optional.of(k);
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
     /** Taille maximale d'un côté, parois comprises. */
     public int maxSide() {
         return maxSide;

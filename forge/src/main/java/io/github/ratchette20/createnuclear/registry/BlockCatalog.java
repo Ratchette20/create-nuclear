@@ -6,39 +6,49 @@ import java.util.List;
 public final class BlockCatalog {
 
     /**
-     * Un bloc simple du mod.
+     * Un bloc du mod.
      *
-     * @param console      vrai pour un pupitre : bloc orienté, en gradins, qui n'occulte pas ses voisins
      * @param wallMaterial identifiant du matériau de core que ce bloc représente comme paroi de
      *                     structure, ou null si ce n'est pas une paroi
+     * @param kind         cube, console (pupitre orienté en gradins), fuel_channel ou control_rod
      */
-    public record Entry(String name, float hardness, String wallMaterial, boolean console) {
+    public record Entry(String name, float hardness, String wallMaterial, String kind) {
     }
 
     public static final List<Entry> BLOCKS = List.of(
-            new Entry("console_blank", 4.0F, null, true),
-            new Entry("console_gauges", 4.0F, null, true),
-            new Entry("console_levers", 4.0F, null, true),
-            new Entry("console_screens", 4.0F, null, true),
-            new Entry("copper_casing", 5.0F, "copper", false),
-            new Entry("brass_casing", 5.0F, "brass", false),
-            new Entry("steel_casing", 5.0F, "steel", false),
-            new Entry("lead_casing", 5.0F, "lead", false),
-            new Entry("concrete_casing", 4.0F, "concrete", false),
-            new Entry("observation_window", 3.0F, "glass", false),
-            new Entry("industrial_frame", 5.0F, "steel", false),
-            new Entry("brass_bracket", 5.0F, "brass", false),
-            new Entry("reactor_vessel_controller", 6.0F, "steel", false),
-            new Entry("pressurizer_controller", 6.0F, "steel", false),
-            new Entry("steam_generator_controller", 6.0F, "steel", false),
-            new Entry("condenser_controller", 6.0F, "steel", false),
-            new Entry("cooling_tower_controller", 6.0F, "steel", false),
-            new Entry("fluid_port", 5.0F, "brass", false),
-            new Entry("fuel_assembly", 4.0F, null, false),
-            new Entry("control_rod", 4.0F, null, false),
-            new Entry("graphite_moderator", 3.0F, null, false),
-            new Entry("neutron_reflector", 4.0F, null, false)
+            new Entry("console_blank", 4.0F, null, "console"),
+            new Entry("console_gauges", 4.0F, null, "console"),
+            new Entry("console_levers", 4.0F, null, "console"),
+            new Entry("console_screens", 4.0F, null, "console"),
+            new Entry("copper_casing", 5.0F, "copper", "cube"),
+            new Entry("brass_casing", 5.0F, "brass", "cube"),
+            new Entry("steel_casing", 5.0F, "steel", "cube"),
+            new Entry("lead_casing", 5.0F, "lead", "cube"),
+            new Entry("concrete_casing", 4.0F, "concrete", "cube"),
+            new Entry("observation_window", 3.0F, "glass", "cube"),
+            new Entry("industrial_frame", 5.0F, "steel", "cube"),
+            new Entry("brass_bracket", 5.0F, "brass", "cube"),
+            new Entry("reactor_vessel_controller", 6.0F, "steel", "cube"),
+            new Entry("pressurizer_controller", 6.0F, "steel", "cube"),
+            new Entry("steam_generator_controller", 6.0F, "steel", "cube"),
+            new Entry("condenser_controller", 6.0F, "steel", "cube"),
+            new Entry("cooling_tower_controller", 6.0F, "steel", "cube"),
+            new Entry("fluid_port", 5.0F, "brass", "cube"),
+            new Entry("fuel_channel", 4.0F, null, "fuel_channel"),
+            new Entry("control_rod", 4.0F, null, "control_rod"),
+            new Entry("graphite_moderator", 3.0F, null, "cube"),
+            new Entry("neutron_reflector", 4.0F, null, "cube")
     );
+
+    /** Le bloc de ce nom, ou null s'il n'est pas dans le catalogue. */
+    public static Entry byName(String name) {
+        for (Entry entry : BLOCKS) {
+            if (entry.name().equals(name)) {
+                return entry;
+            }
+        }
+        return null;
+    }
 
     private BlockCatalog() {
     }

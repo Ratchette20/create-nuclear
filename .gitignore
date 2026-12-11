@@ -13,3 +13,4 @@ out/
 bin/
 eclipse/
 *.log
+tools/__pycache__/

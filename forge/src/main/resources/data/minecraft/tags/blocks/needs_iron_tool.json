@@ -19,7 +19,7 @@
     "createnuclear:condenser_controller",
     "createnuclear:cooling_tower_controller",
     "createnuclear:fluid_port",
-    "createnuclear:fuel_assembly",
+    "createnuclear:fuel_channel",
     "createnuclear:control_rod",
     "createnuclear:graphite_moderator",
     "createnuclear:neutron_reflector"

@@ -1,7 +1,7 @@
 {
   "parent": "minecraft:block/cube_column",
   "textures": {
-    "end": "createnuclear:block/control_rod_top",
+    "end": "createnuclear:block/control_rod_top_2",
     "side": "createnuclear:block/control_rod_side"
   }
 }

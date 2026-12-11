@@ -54,8 +54,8 @@ Le côté Minecraft (lire le monde, afficher l'erreur au joueur) reste à écrir
 
 22 blocs : 5 carcasses (cuivre, laiton, acier, plomb, béton), fenêtre d'observation, cadre industriel, joint en laiton,
 5 contrôleurs (cadrans, voyants, plaque colorée par structure), 4 pupitres de contrôle (vierge, cadrans, leviers,
-écrans), port de fluide et 4 internes de cuve (assemblage de combustible, grappe de contrôle, modérateur en graphite,
-réflecteur de neutrons). Ils n'ont pas encore de comportement.
+écrans), port de fluide, emplacement de combustible, grappe de contrôle, modérateur en graphite et réflecteur de
+neutrons. Et 4 objets : clé d'assemblage, relais réseau vierge, relais réseau encodé, assemblage de combustible.
 
 Les pupitres sont des blocs orientés en gradins (bureau bas et rehausse à l'arrière) à juxtaposer pour composer une salle
 de contrôle.
@@ -71,6 +71,32 @@ Ajouter un matériau dans `core` fait échouer le script tant qu'il n'a pas son 
 rivetées et métaux patinés dans l'esprit de Create, accents nucléaires (bandes de danger, vert uranium, plomb, béton).
 Toutes les textures sont originales.
 
+## Combustible et grappes de contrôle
+
+- **Emplacement de combustible** : un bloc à placer à l'intérieur de la cuve. Clic droit avec un assemblage de
+  combustible pour le charger (la texture change), accroupi et main vide pour le décharger. Un emplacement vide ne
+  produit rien. Le nombre d'emplacements chargés et leur enrichissement alimentent la simulation.
+- **Grappe de contrôle** : cinq niveaux d'insertion (0, 25, 50, 75, 100 %), montrés par une jauge jaune sur le dessus.
+  Un clic droit la fait avancer d'un cran, pour tester ; le pilotage depuis un pupitre ou par redstone viendra ensuite.
+  Sans grappe, rien ne freine la réaction.
+
+## Assemblage et relais réseau
+
+1. Construire la structure (coque fermée, un contrôleur, composants à l'intérieur pour une cuve).
+2. Tenir la **clé d'assemblage** et faire un clic droit sur n'importe quel bloc de la structure.
+3. Si la structure est valide, elle est assemblée. Si le joueur a un **relais réseau vierge** (en main secondaire,
+   sinon dans l'inventaire), il est remplacé par un **relais encodé** sur cette structure.
+4. Sinon, un message indique le problème et la position du bloc fautif.
+
+Un relais encodé garde en mémoire la dimension, la position du contrôleur et le type de structure (visibles dans
+l'info-bulle). Il est prévu pour être placé dans un pupitre afin d'afficher la température, la pression, la puissance
+et le fluide de la structure, et pour être dupliqué (`Relay.duplicate` dans `core`). Si la structure est cassée, le
+relais perd le signal ; il le retrouve quand elle est réassemblée.
+
+**Pas encore fait** : placer un relais dans un pupitre (les pupitres n'ont pas de logique), la recette de duplication,
+la persistance (après un redémarrage du monde il faut réassembler), la simulation qui tourne dans le jeu (il manque la
+tuyauterie pour le refroidissement) et les recettes de fabrication.
+
 ## Vérifier le cœur de simulation
 
 ```
@@ -79,13 +105,24 @@ gradle :core:selfTest
 
 Ne nécessite que Java 17 ou plus, aucun téléchargement.
 
-## Lancer le mod
+## Compiler et lancer le mod
 
 ```
-gradle :forge:runClient
+./gradlew :core:selfTest      # vérifications du cœur, sans téléchargement
+./gradlew :forge:build        # compile le mod (nécessite maven.minecraftforge.net et maven.createmod.net)
+./gradlew :forge:runClient    # lance Minecraft avec le mod
 ```
 
-Nécessite un accès à `maven.minecraftforge.net` et `maven.createmod.net`.
+Java 17 est requis pour le module `forge`.
 
-**État** : le module `core` est testé. Le module `forge` n'a pas encore été compilé (pas d'accès réseau dans l'environnement
-où il a été écrit) ; la version de Forge dans `gradle.properties` est à confirmer au premier build.
+**État** : le module `core` est testé (82 vérifications). Le module `forge` n'a **jamais été compilé** : il a été écrit
+sans accès aux dépôts de Forge et de Create. Il faut s'attendre à quelques erreurs de compilation au premier build ;
+la version de Forge dans `gradle.properties` (47.4.0) est aussi à confirmer. Les signaler telles quelles permet de les
+corriger vite.
+
+## Tutoriels Ponder
+
+Scènes animées façon Create (touche W sur un bloc/objet) : cuve, matériaux mélangés, pressuriseur, générateur de vapeur,
+condenseur, tour de refroidissement, assemblage + relais. Les schémas `.nbt` et les textes (fr/en) sont générés par
+`tools/ponder_data.py` ; `PonderCatalog.java` est généré aussi. **Non vérifié** : le code Ponder suit la doc de la branche 1.21.1
+et n'a jamais été compilé contre la version 1.20.1 (noms de paquets, clés de langue à confirmer en jeu).

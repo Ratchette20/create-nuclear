@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "loaded=false": {
+      "model": "createnuclear:block/fuel_channel_empty"
+    },
+    "loaded=true": {
+      "model": "createnuclear:block/fuel_channel_loaded"
+    }
+  }
+}

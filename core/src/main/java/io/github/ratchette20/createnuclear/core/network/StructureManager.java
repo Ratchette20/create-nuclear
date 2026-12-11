@@ -1,0 +1,143 @@
+package io.github.ratchette20.createnuclear.core.network;
+
+import io.github.ratchette20.createnuclear.core.multiblock.DetectionResult;
+import io.github.ratchette20.createnuclear.core.multiblock.MultiblockDetector;
+import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
+import io.github.ratchette20.createnuclear.core.multiblock.WorldView;
+import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
+import io.github.ratchette20.createnuclear.core.structure.StructureKind;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Registre des structures assemblées. Assembler une structure l'enregistre, la fait vivre (simulation de la
+ * cuve) et permet à un relais encodé d'en lire les données. Une structure qui n'est plus valide est retirée :
+ * ses relais perdent le signal.
+ *
+ * <p>Ce registre est en mémoire. Côté Minecraft, il doit être reconstruit au chargement du monde (les
+ * contrôleurs mémorisent qu'ils sont assemblés) ; voir la feuille de route.
+ */
+public final class StructureManager {
+
+    private record Key(String dimension, Vec3i controller) {
+    }
+
+    private static final class Assembled {
+        final DetectionResult.Valid detection;
+        final ReactorSimulator simulator;   // null hors cuve
+        ReactorSimulator.Status status = ReactorSimulator.Status.NORMAL;
+        String fluid;
+        int fluidMb;
+
+        Assembled(DetectionResult.Valid detection) {
+            this.detection = detection;
+            this.simulator = detection.kind() == StructureKind.REACTOR_VESSEL ? ReactorSimulator.of(detection) : null;
+        }
+    }
+
+    private final Map<Key, Assembled> structures = new HashMap<>();
+
+    /**
+     * Assemble la structure dont fait partie le bloc cliqué (n'importe quel bloc de coque).
+     * En cas d'échec, une structure déjà assemblée au même endroit est retirée : le monde fait foi.
+     */
+    public AssemblyOutcome assemble(String dimension, WorldView world, Vec3i clicked) {
+        var controllers = MultiblockDetector.findControllers(world, clicked);
+        if (controllers.isEmpty()) {
+            return new AssemblyOutcome.Failure(DetectionResult.Problem.NOT_A_CONTROLLER, clicked);
+        }
+        if (controllers.size() > 1) {
+            return new AssemblyOutcome.Failure(DetectionResult.Problem.MULTIPLE_CONTROLLERS, clicked);
+        }
+        Vec3i controller = controllers.get(0);
+        Key key = new Key(dimension, controller);
+        DetectionResult result = MultiblockDetector.detect(world, controller);
+        if (result instanceof DetectionResult.Invalid invalid) {
+            structures.remove(key);
+            return new AssemblyOutcome.Failure(invalid.problem(), invalid.pos());
+        }
+        DetectionResult.Valid valid = (DetectionResult.Valid) result;
+        structures.put(key, new Assembled(valid));
+        return new AssemblyOutcome.Success(new StructureBinding(dimension, controller, valid.kind()), valid);
+    }
+
+    /** Encode un relais vierge sur une structure assemblée. */
+    public Relay encode(Relay blank, StructureBinding binding) {
+        return blank.encode(binding);
+    }
+
+    public boolean isAssembled(String dimension, Vec3i controller) {
+        return structures.containsKey(new Key(dimension, controller));
+    }
+
+    public void disassemble(String dimension, Vec3i controller) {
+        structures.remove(new Key(dimension, controller));
+    }
+
+    /**
+     * Revérifie une structure après un changement dans le monde. Invalide : retirée, ses relais perdent le signal.
+     * Valide et identique : la simulation continue. Valide mais modifiée (autre combustible, autres parois) :
+     * repart d'un état froid.
+     */
+    public boolean revalidate(String dimension, WorldView world, Vec3i controller) {
+        Key key = new Key(dimension, controller);
+        Assembled old = structures.get(key);
+        if (old == null) {
+            return false;
+        }
+        DetectionResult result = MultiblockDetector.detect(world, controller);
+        if (!(result instanceof DetectionResult.Valid valid)) {
+            structures.remove(key);
+            return false;
+        }
+        if (!valid.equals(old.detection)) {
+            structures.put(key, new Assembled(valid));
+        }
+        return true;
+    }
+
+    /** Fait avancer la simulation d'une cuve ; sans effet pour les autres structures. */
+    public void tick(String dimension, Vec3i controller, double coolantFlow, double coolantC, double dt) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        if (a == null || a.simulator == null) {
+            return;
+        }
+        a.status = a.simulator.step(a.detection.rodInsertion(), coolantFlow, coolantC, dt);
+    }
+
+    /** Renseigne le fluide contenu (alimenté plus tard par la tuyauterie). */
+    public void setFluid(String dimension, Vec3i controller, String fluid, int millibuckets) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        if (a != null) {
+            a.fluid = fluid;
+            a.fluidMb = millibuckets;
+        }
+    }
+
+    public Optional<Telemetry> telemetry(String dimension, Vec3i controller) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        if (a == null) {
+            return Optional.empty();
+        }
+        DetectionResult.Valid d = a.detection;
+        if (a.simulator == null) {
+            return Optional.of(new Telemetry(d.kind(), ReactorSimulator.AMBIENT_C, 1.0, 0.0,
+                    ReactorSimulator.Status.NORMAL, a.fluid, a.fluidMb, d.interiorVolume()));
+        }
+        return Optional.of(new Telemetry(d.kind(), a.simulator.temperatureC(), a.simulator.pressureBar(),
+                a.simulator.thermalPowerMw(), a.status, a.fluid, a.fluidMb, d.interiorVolume()));
+    }
+
+    /** Ce qu'un pupitre affiche pour le relais qu'on y a placé. */
+    public Reading read(Relay relay) {
+        if (!relay.isBound()) {
+            return new Reading.Unbound();
+        }
+        StructureBinding b = relay.binding();
+        return telemetry(b.dimension(), b.controller())
+                .<Reading>map(t -> new Reading.Live(b, t))
+                .orElseGet(() -> new Reading.SignalLost(b));
+    }
+}

@@ -13,8 +13,12 @@ import math
 import os
 import random
 import shutil
+import sys
 
 from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ponder_data  # noqa: E402  (schémas et textes Ponder)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "forge", "src", "main", "resources")
 ASSETS = os.path.join(ROOT, "assets", "createnuclear")
@@ -380,17 +384,22 @@ CONSOLES = [
 
 # ------------------------------------------------------------ internes de cuve ---
 
-def fuel_assembly_side():
-    t = Tex(30)
-    t.fill_noise((46, 52, 44), 0.05)
-    for x0 in (2, 6, 10):                         # crayons de combustible
+def fuel_channel_side(loaded):
+    """Emplacement de combustible : un fourreau d'acier, vide (fentes sombres) ou chargé (crayons verts)."""
+    t = Tex(30 if loaded else 36)
+    t.fill_noise((46, 52, 44) if loaded else (40, 44, 42), 0.05)
+    for x0 in (2, 6, 10):
         for y in range(16):
-            t.px(x0, y, STEEL_LT); t.px(x0 + 1, y, STEEL_DK)
-        for y in range(2, 14):
-            if y % 3 != 0:
-                t.px(x0, y, URANIUM_LT if y % 2 else URANIUM)
-                t.px(x0 + 1, y, URANIUM_DK)
-    for x in range(16):                            # grilles d'espacement
+            if loaded:
+                t.px(x0, y, STEEL_LT); t.px(x0 + 1, y, STEEL_DK)
+            else:
+                t.px(x0, y, GLASS_DK); t.px(x0 + 1, y, shade(GLASS_DK, 0.7))
+        if loaded:                                    # pastilles de combustible
+            for y in range(2, 14):
+                if y % 3 != 0:
+                    t.px(x0, y, URANIUM_LT if y % 2 else URANIUM)
+                    t.px(x0 + 1, y, URANIUM_DK)
+    for x in range(16):                               # grilles d'espacement
         for y in (0, 1, 7, 8, 14, 15):
             t.px(x, y, STEEL_DK if y in (1, 8, 15) else STEEL)
         t.px(x, 0, OUTLINE); t.px(x, 15, OUTLINE)
@@ -400,17 +409,20 @@ def fuel_assembly_side():
     return t
 
 
-def fuel_assembly_top():
-    t = Tex(31)
+def fuel_channel_top(loaded):
+    t = Tex(31 if loaded else 37)
     t.fill_noise(STEEL_DK, 0.05)
     for cx in range(4):
         for cy in range(4):
             x, y = cx * 4, cy * 4
             t.rect(x, y, x + 3, y + 3, STEEL_DK)
             t.rect(x, y, x + 3, y, OUTLINE); t.rect(x, y, x, y + 3, OUTLINE)
-            t.rect(x + 1, y + 1, x + 2, y + 2, URANIUM)
-            t.px(x + 1, y + 1, URANIUM_LT)
-            t.px(x + 2, y + 2, URANIUM_DK)
+            if loaded:
+                t.rect(x + 1, y + 1, x + 2, y + 2, URANIUM)
+                t.px(x + 1, y + 1, URANIUM_LT)
+                t.px(x + 2, y + 2, URANIUM_DK)
+            else:
+                t.rect(x + 1, y + 1, x + 2, y + 2, GLASS_DK)
     return t
 
 
@@ -427,14 +439,19 @@ def control_rod_side():
     return t
 
 
-def control_rod_top():
+def control_rod_top(level):
+    """Dessus de grappe : quatre voyants jaunes, autant d'allumés que de quarts d'insertion (0 à 4)."""
     t = Tex(33)
     t.plate((52, 60, 70), LEAD_LT, LEAD_DK)
-    t.ring(8, 8, 5.4, 4.0, HAZARD_Y)
-    t.ring(8, 8, 4.0, 3.0, HAZARD_K)
-    t.disc(8, 8, 2.6, STEEL_DK, OUTLINE)
-    t.rect(7, 6, 8, 9, STEEL_LT)
-    t.rect(6, 7, 9, 8, STEEL_LT)
+    t.ring(8, 6, 4.6, 3.4, HAZARD_Y)
+    t.ring(8, 6, 3.4, 2.6, HAZARD_K)
+    t.disc(8, 6, 2.2, STEEL_DK, OUTLINE)
+    t.rect(7, 5, 8, 7, STEEL_LT)
+    for i in range(4):                                 # jauge d'insertion
+        x = 2 + i * 3
+        t.rect(x, 12, x + 2, 13, OUTLINE)
+        t.rect(x, 12, x + 2, 12, HAZARD_Y if i < level else (70, 66, 56))
+        t.rect(x, 13, x + 2, 13, shade(HAZARD_Y, 0.7) if i < level else (46, 44, 40))
     return t
 
 
@@ -460,6 +477,147 @@ def neutron_reflector():
     t.disc(8, 8, 2.4, BRASS_DK, OUTLINE)
     t.px(7, 7, BRASS_LT)
     return t
+
+
+# ----------------------------------------------------------------------- objets ---
+class ItemTex:
+    """Texture d'objet 16x16 sur fond transparent, avec contour automatique."""
+
+    def __init__(self):
+        self.pixels = {}
+
+    def set(self, x, y, c):
+        if 0 <= x < 16 and 0 <= y < 16:
+            self.pixels[(x, y)] = tuple(c)
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.set(x, y, c)
+
+    def erase(self, x0, y0, x1, y1):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                self.pixels.pop((x, y), None)
+
+    def disc(self, cx, cy, r, c):
+        for y in range(16):
+            for x in range(16):
+                if math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r:
+                    self.set(x, y, c)
+
+    def outline(self):
+        for (x, y) in list(self.pixels):
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if (x + dx, y + dy) not in self.pixels:
+                    self.set(x + dx, y + dy, OUTLINE)
+
+    def save(self, name):
+        self.outline()
+        im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        for (x, y), c in self.pixels.items():
+            im.putpixel((x, y), c + (255,))
+        path = os.path.join(ASSETS, "textures", "item", name + ".png")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        im.save(path)
+
+
+def item_assembly_wrench():
+    """Clé d'assemblage : manche en laiton, tête d'acier à bouche ouverte."""
+    t = ItemTex()
+    for i in range(8):                                  # manche en diagonale
+        x, y = 2 + i, 13 - i
+        t.set(x, y, BRASS_LT if i % 3 == 0 else BRASS)
+        t.set(x + 1, y, BRASS_DK)
+    t.disc(11, 5, 3.7, STEEL)                           # tête
+    t.erase(10, 4, 11, 5)                               # orifice
+    t.erase(12, 2, 14, 4)                               # bouche ouverte
+    for (x, y) in list(t.pixels):
+        if x >= 9 and y <= 8 and t.pixels[(x, y)] == STEEL:
+            if (x, y) in ((9, 4), (10, 2), (11, 2), (9, 5)):
+                t.set(x, y, STEEL_LT)
+            elif x + y >= 17:
+                t.set(x, y, STEEL_DK)
+    t.set(9, 8, BRASS_LT); t.set(8, 9, BRASS_DK)       # bague de jonction
+    return t
+
+
+def item_network_relay(encoded):
+    """Relais réseau : cartouche de données. Vierge, l'écran est éteint ; encodé, il affiche une courbe verte."""
+    t = ItemTex()
+    t.rect(4, 2, 11, 13, IRON)
+    t.rect(4, 2, 11, 2, IRON_LT); t.rect(4, 2, 4, 13, IRON_LT)
+    t.rect(11, 3, 11, 13, IRON_DK); t.rect(5, 13, 11, 13, IRON_DK)
+    t.erase(4, 2, 4, 2)                                 # coin biseauté
+    for i, x in enumerate(range(5, 11)):                # contacts en laiton
+        t.set(x, 12, BRASS if i % 2 == 0 else BRASS_DK)
+    t.rect(5, 4, 10, 8, OUTLINE); t.rect(6, 5, 9, 7, GLASS_DK)
+    if encoded:
+        for x, y in ((6, 7), (7, 6), (8, 6), (9, 5)):
+            t.set(x, y, URANIUM)
+        t.set(9, 5, URANIUM_LT)
+        t.rect(6, 10, 7, 10, URANIUM_LT); t.set(8, 10, URANIUM)
+        for x in range(5, 11):                          # halo de l'écran
+            t.set(x, 3, URANIUM_DK)
+    else:
+        t.rect(6, 10, 7, 10, STEEL); t.set(8, 10, STEEL_DK)
+    return t
+
+
+def item_fuel_assembly():
+    """Assemblage de combustible : un faisceau de crayons à pastilles vertes entre deux embouts de laiton."""
+    t = ItemTex()
+    for x0 in (3, 6, 9):
+        t.rect(x0, 3, x0 + 1, 13, STEEL_LT)
+        t.rect(x0 + 1, 3, x0 + 1, 13, STEEL_DK)
+        for y in range(5, 12):
+            if y % 3 != 0:
+                t.set(x0, y, URANIUM_LT if y % 2 else URANIUM)
+                t.set(x0 + 1, y, URANIUM_DK)
+        t.rect(x0, 2, x0 + 1, 2, BRASS_LT); t.rect(x0, 14, x0 + 1, 14, BRASS_DK)
+    t.rect(2, 8, 11, 8, STEEL_DK); t.rect(2, 9, 11, 9, STEEL)
+    return t
+
+
+ITEMS = [   # (nom, fonction, français, anglais)
+    ("assembly_wrench", item_assembly_wrench, "Clé d'assemblage", "Assembly Wrench"),
+    ("network_relay_blank", lambda: item_network_relay(False), "Relais réseau vierge", "Blank Network Relay"),
+    ("network_relay", lambda: item_network_relay(True), "Relais réseau", "Network Relay"),
+    ("fuel_assembly", item_fuel_assembly, "Assemblage de combustible", "Fuel Assembly"),
+]
+
+MESSAGES_FR = {
+    "message.createnuclear.assembly.success": "Structure assemblée : %s (volume intérieur %s)",
+    "message.createnuclear.assembly.relay_encoded": "Relais réseau encodé",
+    "message.createnuclear.assembly.no_blank_relay": "Aucun relais vierge : la structure est assemblée mais rien n'a été encodé",
+    "message.createnuclear.assembly.not_a_controller": "Aucun contrôleur sur cette structure",
+    "message.createnuclear.assembly.multiple_controllers": "Plusieurs contrôleurs : une structure n'en a qu'un",
+    "message.createnuclear.assembly.too_small": "Structure trop petite : il faut au moins 3 blocs de côté",
+    "message.createnuclear.assembly.too_big": "Structure trop grande pour ce type",
+    "message.createnuclear.assembly.incomplete_shell": "Coque incomplète ou bloc en trop en %s, %s, %s",
+    "message.createnuclear.assembly.interior_blocked": "Bloc interdit à l'intérieur en %s, %s, %s",
+    "message.createnuclear.assembly.internals_not_allowed": "Composants de cuve interdits dans cette structure (%s, %s, %s)",
+    "message.createnuclear.control_rod": "Grappe insérée à %s %%",
+    "tooltip.createnuclear.relay.bound": "Lié à : %s",
+    "tooltip.createnuclear.relay.position": "%s en %s, %s, %s",
+    "tooltip.createnuclear.relay.blank": "Utiliser la clé d'assemblage sur une structure pour l'encoder",
+}
+MESSAGES_EN = {
+    "message.createnuclear.assembly.success": "Structure assembled: %s (interior volume %s)",
+    "message.createnuclear.assembly.relay_encoded": "Network relay encoded",
+    "message.createnuclear.assembly.no_blank_relay": "No blank relay: the structure is assembled but nothing was encoded",
+    "message.createnuclear.assembly.not_a_controller": "No controller on this structure",
+    "message.createnuclear.assembly.multiple_controllers": "Several controllers: a structure has only one",
+    "message.createnuclear.assembly.too_small": "Structure too small: at least 3 blocks per side",
+    "message.createnuclear.assembly.too_big": "Structure too big for this type",
+    "message.createnuclear.assembly.incomplete_shell": "Incomplete shell or extra block at %s, %s, %s",
+    "message.createnuclear.assembly.interior_blocked": "Forbidden block inside at %s, %s, %s",
+    "message.createnuclear.assembly.internals_not_allowed": "Vessel internals not allowed in this structure (%s, %s, %s)",
+    "message.createnuclear.control_rod": "Control rod inserted at %s %%",
+    "tooltip.createnuclear.relay.bound": "Linked to: %s",
+    "tooltip.createnuclear.relay.position": "%s at %s, %s, %s",
+    "tooltip.createnuclear.relay.blank": "Use the assembly wrench on a structure to encode it",
+}
 
 
 # ------------------------------------------------------------------ catalogue ---
@@ -535,12 +693,12 @@ def check_against_core():
 
 def main():
     check_against_core()
-    for sub in ("textures/block", "blockstates", "models", "lang"):
+    for sub in ("textures", "blockstates", "models", "lang", "ponder"):
         shutil.rmtree(os.path.join(ASSETS, sub), ignore_errors=True)
     shutil.rmtree(os.path.join(DATA, MOD), ignore_errors=True)
     shutil.rmtree(os.path.join(DATA, "minecraft"), ignore_errors=True)
 
-    blocks = []   # (name, model_kind, hardness, fr, en)
+    blocks = []   # (name, modèle, dureté, fr, en) ; modèle : all | console:<variante> | fuel_channel | control_rod
     console_side().save("console_side"); console_front().save("console_front")
     for name, variant, nfr, nen in CONSOLES:
         console_top(variant).save(f"console_top_{variant}")
@@ -569,39 +727,79 @@ def main():
     fluid_port().save("fluid_port")
     blocks.append(("fluid_port", "all", 5.0, "Port de fluide", "Fluid Port"))
 
-    fuel_assembly_side().save("fuel_assembly_side"); fuel_assembly_top().save("fuel_assembly_top")
-    blocks.append(("fuel_assembly", "column", 4.0, "Assemblage de combustible", "Fuel Assembly"))
-    control_rod_side().save("control_rod_side"); control_rod_top().save("control_rod_top")
-    blocks.append(("control_rod", "column", 4.0, "Grappe de contrôle", "Control Rod"))
+    for loaded in (False, True):
+        label = "loaded" if loaded else "empty"
+        fuel_channel_side(loaded).save(f"fuel_channel_{label}_side")
+        fuel_channel_top(loaded).save(f"fuel_channel_{label}_top")
+    blocks.append(("fuel_channel", "fuel_channel", 4.0, "Emplacement de combustible", "Fuel Channel"))
+    control_rod_side().save("control_rod_side")
+    for level in range(5):
+        control_rod_top(level).save(f"control_rod_top_{level}")
+    blocks.append(("control_rod", "control_rod", 4.0, "Grappe de contrôle", "Control Rod"))
     graphite_moderator().save("graphite_moderator")
     blocks.append(("graphite_moderator", "all", 3.0, "Modérateur en graphite", "Graphite Moderator"))
     neutron_reflector().save("neutron_reflector")
     blocks.append(("neutron_reflector", "all", 4.0, "Réflecteur de neutrons", "Neutron Reflector"))
 
-    fr = {f"itemGroup.{MOD}": "Create Nuclear"}
-    en = {f"itemGroup.{MOD}": "Create Nuclear"}
+    fr = {f"itemGroup.{MOD}": "Create Nuclear", **MESSAGES_FR}
+    en = {f"itemGroup.{MOD}": "Create Nuclear", **MESSAGES_EN}
+    for kind in PLATE_BY_KIND:
+        fr[f"structure.{MOD}.{kind}"] = KIND_FR[kind]
+        en[f"structure.{MOD}.{kind}"] = KIND_EN[kind]
     for name, model, _, nfr, nen in blocks:
         fr[f"block.{MOD}.{name}"] = nfr
         en[f"block.{MOD}.{name}"] = nen
+        item_parent = f"{MOD}:block/{name}"
         if model.startswith("console:"):
-            variant = model.split(":")[1]
             write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
                 f"facing={d}": ({"model": f"{MOD}:block/{name}", "y": y} if y else {"model": f"{MOD}:block/{name}"})
                 for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
-            write_json(f"{ASSETS}/models/block/{name}.json", console_model(variant))
-            write_json(f"{ASSETS}/models/item/{name}.json", {"parent": f"{MOD}:block/{name}"})
-            write_loot(name)
-            continue
-        write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {"": {"model": f"{MOD}:block/{name}"}}})
-        if model == "all":
+            write_json(f"{ASSETS}/models/block/{name}.json", console_model(model.split(":")[1]))
+        elif model == "fuel_channel":
+            for label in ("empty", "loaded"):
+                write_json(f"{ASSETS}/models/block/fuel_channel_{label}.json",
+                           {"parent": "minecraft:block/cube_column",
+                            "textures": {"end": f"{MOD}:block/fuel_channel_{label}_top",
+                                         "side": f"{MOD}:block/fuel_channel_{label}_side"}})
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
+                "loaded=false": {"model": f"{MOD}:block/fuel_channel_empty"},
+                "loaded=true": {"model": f"{MOD}:block/fuel_channel_loaded"}}})
+            item_parent = f"{MOD}:block/fuel_channel_empty"
+        elif model == "control_rod":
+            for level in range(5):
+                write_json(f"{ASSETS}/models/block/control_rod_{level}.json",
+                           {"parent": "minecraft:block/cube_column",
+                            "textures": {"end": f"{MOD}:block/control_rod_top_{level}",
+                                         "side": f"{MOD}:block/control_rod_side"}})
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
+                f"insertion={level}": {"model": f"{MOD}:block/control_rod_{level}"} for level in range(5)}})
+            item_parent = f"{MOD}:block/control_rod_0"
+        else:
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {"": {"model": f"{MOD}:block/{name}"}}})
             write_json(f"{ASSETS}/models/block/{name}.json",
                        {"parent": "minecraft:block/cube_all", "textures": {"all": f"{MOD}:block/{name}"}})
-        else:
-            write_json(f"{ASSETS}/models/block/{name}.json",
-                       {"parent": "minecraft:block/cube_column",
-                        "textures": {"end": f"{MOD}:block/{name}_top", "side": f"{MOD}:block/{name}_side"}})
-        write_json(f"{ASSETS}/models/item/{name}.json", {"parent": f"{MOD}:block/{name}"})
+        write_json(f"{ASSETS}/models/item/{name}.json", {"parent": item_parent})
         write_loot(name)
+
+    for name, fn, nfr, nen in ITEMS:
+        fn().save(name)
+        fr[f"item.{MOD}.{name}"] = nfr
+        en[f"item.{MOD}.{name}"] = nen
+        write_json(f"{ASSETS}/models/item/{name}.json",
+                   {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/{name}"}})
+    # Ponder : schémas .nbt + textes ; chaque bloc cité doit exister dans le mod.
+    known = {b[0] for b in blocks}
+    for name, (_, bl) in ponder_data.schematics().items():
+        for spec in bl.values():
+            ident = (spec if isinstance(spec, str) else spec[0]).split(":")[1]
+            assert ident in known, f"schéma Ponder {name} : bloc inconnu {ident}"
+    ponder_data.write_all(ASSETS)
+    pdir = os.path.join(ROOT, "..", "java", "io", "github", "ratchette20", "createnuclear", "ponder")
+    os.makedirs(pdir, exist_ok=True)
+    with open(os.path.join(pdir, "PonderCatalog.java"), "w", encoding="utf-8") as f:
+        f.write(ponder_data.java_catalog())
+    fr.update(ponder_data.lang("fr"))
+    en.update(ponder_data.lang("en"))
     write_json(f"{ASSETS}/lang/fr_fr.json", fr)
     write_json(f"{ASSETS}/lang/en_us.json", en)
 
@@ -609,31 +807,50 @@ def main():
     write_json(f"{DATA}/minecraft/tags/blocks/mineable/pickaxe.json", {"replace": False, "values": values})
     write_json(f"{DATA}/minecraft/tags/blocks/needs_iron_tool.json", {"replace": False, "values": values})
 
-    # Catalogue Java généré : garde le code et les ressources alignés (aucune lecture de fichier au démarrage).
-    java_path = os.path.join(ROOT, "..", "java", "io", "github", "ratchette20", "createnuclear", "registry", "BlockCatalog.java")
+    # Catalogues Java générés : gardent le code et les ressources alignés (aucune lecture de fichier au démarrage).
+    java_dir = os.path.join(ROOT, "..", "java", "io", "github", "ratchette20", "createnuclear", "registry")
     lines = ["package io.github.ratchette20.createnuclear.registry;", "",
              "import java.util.List;", "",
              "/** Généré par tools/generate_assets.py : ne pas modifier à la main. */",
              "public final class BlockCatalog {", "",
              "    /**",
-             "     * Un bloc simple du mod.",
+             "     * Un bloc du mod.",
              "     *",
-             "     * @param console      vrai pour un pupitre : bloc orienté, en gradins, qui n'occulte pas ses voisins",
              "     * @param wallMaterial identifiant du matériau de core que ce bloc représente comme paroi de",
              "     *                     structure, ou null si ce n'est pas une paroi",
+             "     * @param kind         cube, console (pupitre orienté en gradins), fuel_channel ou control_rod",
              "     */",
-             "    public record Entry(String name, float hardness, String wallMaterial, boolean console) {",
+             "    public record Entry(String name, float hardness, String wallMaterial, String kind) {",
              "    }", "",
              "    public static final List<Entry> BLOCKS = List.of("]
     for i, (n, model, h, _, _) in enumerate(blocks):
         mat = WALL_BLOCKS.get(n)
         mat_java = f'"{mat}"' if mat else "null"
-        console = "true" if model.startswith("console:") else "false"
-        lines.append(f'            new Entry("{n}", {h}F, {mat_java}, {console}){"," if i < len(blocks) - 1 else ""}')
-    lines += ["    );", "", "    private BlockCatalog() {", "    }", "}", ""]
-    with open(java_path, "w", encoding="utf-8") as f:
+        kind = model.split(":")[0] if model != "all" else "cube"
+        lines.append(f'            new Entry("{n}", {h}F, {mat_java}, "{kind}"){"," if i < len(blocks) - 1 else ""}')
+    lines += ["    );", "",
+              "    /** Le bloc de ce nom, ou null s'il n'est pas dans le catalogue. */",
+              "    public static Entry byName(String name) {",
+              "        for (Entry entry : BLOCKS) {",
+              "            if (entry.name().equals(name)) {",
+              "                return entry;",
+              "            }",
+              "        }",
+              "        return null;",
+              "    }", "",
+              "    private BlockCatalog() {", "    }", "}", ""]
+    with open(os.path.join(java_dir, "BlockCatalog.java"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
-    print(f"{len(blocks)} blocs, {len(os.listdir(os.path.join(ASSETS, 'textures', 'block')))} textures")
+
+    lines = ["package io.github.ratchette20.createnuclear.registry;", "",
+             "/** Généré par tools/generate_assets.py : noms de registre des objets. */",
+             "public final class ItemCatalog {", ""]
+    lines += [f'    public static final String {n.upper()} = "{n}";' for n, _, _, _ in ITEMS]
+    lines += ["", "    private ItemCatalog() {", "    }", "}", ""]
+    with open(os.path.join(java_dir, "ItemCatalog.java"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines))
+    print(f"{len(blocks)} blocs, {len(ITEMS)} objets, "
+          f"{len(os.listdir(os.path.join(ASSETS, 'textures', 'block')))} textures de blocs")
 
 
 if __name__ == "__main__":

@@ -6,6 +6,12 @@ import io.github.ratchette20.createnuclear.core.multiblock.InternalKind;
 import io.github.ratchette20.createnuclear.core.multiblock.MultiblockDetector;
 import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
 import io.github.ratchette20.createnuclear.core.multiblock.WorldView;
+import io.github.ratchette20.createnuclear.core.network.AssemblyOutcome;
+import io.github.ratchette20.createnuclear.core.network.Reading;
+import io.github.ratchette20.createnuclear.core.network.Relay;
+import io.github.ratchette20.createnuclear.core.network.StructureBinding;
+import io.github.ratchette20.createnuclear.core.network.StructureManager;
+import io.github.ratchette20.createnuclear.core.network.Telemetry;
 import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
 import io.github.ratchette20.createnuclear.core.structure.Material;
 import io.github.ratchette20.createnuclear.core.structure.Materials;
@@ -15,6 +21,7 @@ import io.github.ratchette20.createnuclear.core.structure.StructureStats;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /** Vérifications sans framework de test : échoue avec un code de sortie non nul. */
 public final class SelfTest {
@@ -27,6 +34,9 @@ public final class SelfTest {
         stats();
         reactor();
         multiblocks();
+        fuelAndRods();
+        findControllers();
+        relays();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -47,6 +57,8 @@ public final class SelfTest {
         check(m("lead").shielding() > m("steel").shielding(), "le plomb blinde mieux que l'acier");
 
         check(throwsIllegalState(() -> MATERIALS.register(m("steel"))), "un doublon est refusé");
+        check(StructureKind.fromId("pressurizer").orElseThrow() == StructureKind.PRESSURIZER
+                && StructureKind.fromId("nope").isEmpty(), "les structures se retrouvent par identifiant");
         check(throwsIllegalArgument(() -> new Material("x", 10, 100, 10, 1.5, 0)), "heatTransfer > 1 est refusé");
     }
 
@@ -205,17 +217,17 @@ public final class SelfTest {
         int fuel = 0;
         for (int x = 1; x <= 3; x++) {
             for (int z = 1; z <= 3; z++) {
-                core.set(x, 2, z, (x + z) % 2 == 0 ? Cell.internal(InternalKind.FUEL_ASSEMBLY) : Cell.internal(InternalKind.CONTROL_ROD));
+                core.set(x, 2, z, (x + z) % 2 == 0 ? Cell.internal(InternalKind.FUEL_CHANNEL, 1.0) : Cell.internal(InternalKind.CONTROL_ROD));
                 if ((x + z) % 2 == 0) {
                     fuel++;
                 }
             }
         }
         DetectionResult rc = MultiblockDetector.detect(core, CTRL);
-        check(rc instanceof DetectionResult.Valid vc && vc.count(InternalKind.FUEL_ASSEMBLY) == fuel
+        check(rc instanceof DetectionResult.Valid vc && vc.count(InternalKind.FUEL_CHANNEL) == fuel && vc.fuelLoaded() == fuel
                 && vc.count(InternalKind.CONTROL_ROD) == 9 - fuel, "assemblages et grappes comptés (" + fuel + " assemblages)");
         if (rc instanceof DetectionResult.Valid vc) {
-            ReactorSimulator sim = new ReactorSimulator(vc.stats(), vc.count(InternalKind.FUEL_ASSEMBLY), 10);
+            ReactorSimulator sim = ReactorSimulator.of(vc);
             ReactorSimulator.Status st = run(sim, 0.0, 1.0, 20, 900);
             check(st == ReactorSimulator.Status.NORMAL && sim.thermalPowerMw() > 0,
                     "la cuve détectée alimente la simulation (" + sim.thermalPowerMw() + " MW)");
@@ -263,8 +275,165 @@ public final class SelfTest {
         // Seule la cuve accepte des composants internes.
         Grid press = Grid.box(5, 5, 5, Cell.wall(m("steel")));
         press.set(2, 0, 2, Cell.controller(StructureKind.PRESSURIZER, m("steel")));
-        press.set(2, 2, 2, Cell.internal(InternalKind.FUEL_ASSEMBLY));
+        press.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
         check(problemOf(MultiblockDetector.detect(press, CTRL)) == DetectionResult.Problem.INTERNALS_NOT_ALLOWED, "combustible refusé dans un pressuriseur");
+    }
+
+    private static void fuelAndRods() {
+        // 4 emplacements chargés à 0,5, 2 vides, 2 grappes insérées à 0,25 et 0,75.
+        Grid g = vessel5(m("steel"));
+        g.set(1, 2, 1, Cell.internal(InternalKind.FUEL_CHANNEL, 0.5));
+        g.set(3, 2, 1, Cell.internal(InternalKind.FUEL_CHANNEL, 0.5));
+        g.set(1, 2, 3, Cell.internal(InternalKind.FUEL_CHANNEL, 0.5));
+        g.set(3, 2, 3, Cell.internal(InternalKind.FUEL_CHANNEL, 0.5));
+        g.set(2, 2, 1, Cell.internal(InternalKind.FUEL_CHANNEL));
+        g.set(2, 2, 3, Cell.internal(InternalKind.FUEL_CHANNEL));
+        g.set(1, 2, 2, Cell.internal(InternalKind.CONTROL_ROD, 0.25));
+        g.set(3, 2, 2, Cell.internal(InternalKind.CONTROL_ROD, 0.75));
+        DetectionResult r = MultiblockDetector.detect(g, CTRL);
+        check(r instanceof DetectionResult.Valid, "cuve avec combustible et grappes reconnue");
+        if (r instanceof DetectionResult.Valid v) {
+            check(v.count(InternalKind.FUEL_CHANNEL) == 6 && v.fuelLoaded() == 4, "6 emplacements dont 4 chargés");
+            check(Math.abs(v.averageEnrichment() - 0.5) < 1e-9, "enrichissement moyen 0,5");
+            check(Math.abs(v.rodInsertion() - 0.5) < 1e-9, "insertion moyenne des grappes 0,5");
+            ReactorSimulator sim = ReactorSimulator.of(v);
+            run(sim, v.rodInsertion(), 1.0, 20, 60);
+            check(sim.thermalPowerMw() > 0, "la cuve chargée produit de la chaleur");
+        }
+
+        // Emplacements vides : pas de réaction.
+        Grid empty = vessel5(m("steel"));
+        empty.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL));
+        DetectionResult re = MultiblockDetector.detect(empty, CTRL);
+        check(re instanceof DetectionResult.Valid ve && ve.fuelLoaded() == 0
+                && run(ReactorSimulator.of(ve), 0.0, 1.0, 20, 60) == ReactorSimulator.Status.NORMAL
+                && ReactorSimulator.of(ve).thermalPowerMw() == 0, "emplacements vides : aucune puissance");
+
+        // Sans grappe, l'insertion moyenne vaut 0 ; un niveau hors [0,1] est refusé.
+        check(MultiblockDetector.detect(vessel5(m("steel")), CTRL) instanceof DetectionResult.Valid vn && vn.rodInsertion() == 0,
+                "sans grappe : insertion 0");
+        check(throwsIllegalArgument(() -> Cell.internal(InternalKind.CONTROL_ROD, 1.5)), "niveau > 1 refusé");
+
+        // Une structure qui n'est pas une cuve ne donne pas de simulateur de cuve.
+        Grid p = Grid.box(5, 5, 5, Cell.wall(m("steel")));
+        p.set(2, 0, 2, Cell.controller(StructureKind.PRESSURIZER, m("steel")));
+        check(MultiblockDetector.detect(p, CTRL) instanceof DetectionResult.Valid vp
+                && throwsIllegalArgument(() -> ReactorSimulator.of(vp)), "pas de simulateur de cuve pour un pressuriseur");
+    }
+
+    private static void findControllers() {
+        Grid g = vessel5(m("steel"));
+        check(MultiblockDetector.findControllers(g, new Vec3i(4, 4, 4)).equals(java.util.List.of(CTRL)),
+                "le contrôleur se retrouve depuis un coin opposé");
+        check(MultiblockDetector.findControllers(g, CTRL).equals(java.util.List.of(CTRL)), "ou depuis le contrôleur lui-même");
+        check(MultiblockDetector.findControllers(g, new Vec3i(2, 2, 2)).isEmpty(), "depuis l'air : aucun");
+        Grid twin = vessel5(m("steel"));
+        twin.set(2, 4, 2, Cell.controller(StructureKind.REACTOR_VESSEL, m("steel")));
+        check(MultiblockDetector.findControllers(twin, new Vec3i(0, 0, 0)).size() == 2, "deux contrôleurs signalés");
+        Grid none = Grid.box(5, 5, 5, Cell.wall(m("steel")));
+        check(MultiblockDetector.findControllers(none, new Vec3i(0, 0, 0)).isEmpty(), "aucun contrôleur : liste vide");
+    }
+
+    /** Cuve 5x5x5 avec 4 assemblages chargés et aucune grappe. */
+    private static Grid loadedVessel() {
+        Grid g = vessel5(m("steel"));
+        for (int[] p : new int[][]{{1, 2, 1}, {3, 2, 1}, {1, 2, 3}, {3, 2, 3}}) {
+            g.set(p[0], p[1], p[2], Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        }
+        return g;
+    }
+
+    private static void relays() {
+        final String overworld = "minecraft:overworld";
+        StructureManager mgr = new StructureManager();
+        Grid g = loadedVessel();
+
+        // Un relais vierge ne lit rien.
+        Relay blank = Relay.blank();
+        check(!blank.isBound() && mgr.read(blank) instanceof Reading.Unbound, "relais vierge : rien à lire");
+
+        // Clic sur un coin de la coque (pas sur le contrôleur) : la structure s'assemble.
+        AssemblyOutcome out = mgr.assemble(overworld, g, new Vec3i(4, 4, 4));
+        check(out instanceof AssemblyOutcome.Success, "assemblage en cliquant n'importe où sur la coque (" + out + ")");
+        if (!(out instanceof AssemblyOutcome.Success ok)) {
+            return;
+        }
+        check(ok.binding().controller().equals(CTRL) && ok.binding().kind() == StructureKind.REACTOR_VESSEL
+                && ok.binding().dimension().equals(overworld), "la liaison désigne le contrôleur");
+        check(mgr.isAssembled(overworld, CTRL), "la structure est enregistrée");
+
+        // Encodage du relais vierge, puis lecture.
+        Relay encoded = mgr.encode(blank, ok.binding());
+        check(encoded.isBound() && !blank.isBound(), "le relais vierge reste vierge, une copie encodée est produite");
+        check(throwsIllegalArgument(() -> mgr.encode(encoded, ok.binding())), "on n'encode pas un relais déjà encodé");
+        Reading r0 = mgr.read(encoded);
+        check(r0 instanceof Reading.Live l0 && l0.telemetry().kind() == StructureKind.REACTOR_VESSEL
+                && l0.telemetry().temperatureC() == ReactorSimulator.AMBIENT_C && l0.telemetry().interiorVolume() == 27,
+                "lecture à froid (" + r0 + ")");
+
+        // La simulation tourne : le pupitre voit monter température, pression et puissance.
+        for (int i = 0; i < 4 * 300; i++) {
+            mgr.tick(overworld, CTRL, 1.0, 20, 0.25);
+        }
+        Reading r1 = mgr.read(encoded);
+        check(r1 instanceof Reading.Live l1 && l1.telemetry().temperatureC() > ReactorSimulator.AMBIENT_C + 30 && l1.telemetry().pressureBar() >= 1
+                && l1.telemetry().powerMw() > 0 && l1.telemetry().status() == ReactorSimulator.Status.NORMAL,
+                "la cuve chauffe et le relais le voit (" + (r1 instanceof Reading.Live l ? l.telemetry() : r1) + ")");
+
+        // Le fluide apparaît dans les données une fois renseigné.
+        mgr.setFluid(overworld, CTRL, "minecraft:water", 8000);
+        check(mgr.read(encoded) instanceof Reading.Live lf && "minecraft:water".equals(lf.telemetry().fluid())
+                && lf.telemetry().fluidMb() == 8000, "le fluide contenu est transmis");
+
+        // Duplication d'un relais encodé sur un relais vierge.
+        Optional<Relay> copy = Relay.duplicate(encoded, Relay.blank());
+        check(copy.isPresent() && copy.get().equals(encoded), "un relais encodé se duplique sur un vierge");
+        check(mgr.read(copy.orElseThrow()) instanceof Reading.Live, "la copie lit la même structure");
+        check(Relay.duplicate(Relay.blank(), Relay.blank()).isEmpty(), "on ne duplique pas un relais vierge");
+        check(Relay.duplicate(encoded, encoded).isEmpty(), "on ne duplique pas sur un relais déjà encodé");
+
+        // Une autre dimension n'est pas la même structure.
+        StructureBinding nether = new StructureBinding("minecraft:the_nether", CTRL, StructureKind.REACTOR_VESSEL);
+        check(mgr.read(Relay.bound(nether)) instanceof Reading.SignalLost, "même position dans une autre dimension : signal perdu");
+
+        // On casse la coque et on réassemble : échec précis, et le relais perd le signal.
+        g.cells.remove(new Vec3i(4, 3, 2));
+        AssemblyOutcome bad = mgr.assemble(overworld, g, new Vec3i(0, 0, 0));
+        check(bad instanceof AssemblyOutcome.Failure f && f.problem() == DetectionResult.Problem.INCOMPLETE_SHELL
+                && f.pos().equals(new Vec3i(4, 3, 2)), "échec signalé à la position du trou (" + bad + ")");
+        check(mgr.read(encoded) instanceof Reading.SignalLost, "le relais perd le signal quand la structure est cassée");
+        check(!mgr.isAssembled(overworld, CTRL), "la structure n'est plus enregistrée");
+
+        // On répare et on réassemble : le même relais fonctionne de nouveau.
+        g.set(4, 3, 2, Cell.wall(m("steel")));
+        check(mgr.assemble(overworld, g, CTRL) instanceof AssemblyOutcome.Success, "réassemblage après réparation");
+        check(mgr.read(encoded) instanceof Reading.Live, "le relais retrouve le signal");
+
+        // Clic sur un bloc qui n'appartient à aucune structure.
+        check(mgr.assemble(overworld, g, new Vec3i(2, 2, 2)) instanceof AssemblyOutcome.Failure f2
+                && f2.problem() == DetectionResult.Problem.NOT_A_CONTROLLER, "clic hors structure : pas de contrôleur");
+
+        // Revalidation : identique, la simulation continue ; modifiée, elle repart à froid ; cassée, retirée.
+        for (int i = 0; i < 4 * 120; i++) {
+            mgr.tick(overworld, CTRL, 1.0, 20, 0.25);
+        }
+        double warm = ((Reading.Live) mgr.read(encoded)).telemetry().temperatureC();
+        check(mgr.revalidate(overworld, g, CTRL) && ((Reading.Live) mgr.read(encoded)).telemetry().temperatureC() == warm,
+                "revalidation d'une structure inchangée : la simulation continue");
+        g.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        check(mgr.revalidate(overworld, g, CTRL)
+                && ((Reading.Live) mgr.read(encoded)).telemetry().temperatureC() == ReactorSimulator.AMBIENT_C,
+                "revalidation d'une structure modifiée : redémarre à froid");
+        g.cells.remove(new Vec3i(0, 2, 2));
+        check(!mgr.revalidate(overworld, g, CTRL) && mgr.read(encoded) instanceof Reading.SignalLost,
+                "revalidation d'une structure cassée : retirée");
+
+        // Un pressuriseur assemblé donne aussi des données, sans simulation de cuve.
+        Grid pg = Grid.box(5, 5, 5, Cell.wall(m("steel")));
+        pg.set(2, 0, 2, Cell.controller(StructureKind.PRESSURIZER, m("steel")));
+        AssemblyOutcome po = mgr.assemble(overworld, pg, CTRL);
+        check(po instanceof AssemblyOutcome.Success && mgr.telemetry(overworld, CTRL).orElseThrow().kind() == StructureKind.PRESSURIZER,
+                "un pressuriseur assemblé est lisible");
     }
 
     /** Secondes avant incident en fonctionnement sans refroidissement, ou -1 si aucun. */
