@@ -126,3 +126,22 @@ Scènes animées façon Create (touche W sur un bloc/objet) : cuve, matériaux m
 condenseur, tour de refroidissement, assemblage + relais. Les schémas `.nbt` et les textes (fr/en) sont générés par
 `tools/ponder_data.py` ; `PonderCatalog.java` est généré aussi. **Non vérifié** : le code Ponder suit la doc de la branche 1.21.1
 et n'a jamais été compilé contre la version 1.20.1 (noms de paquets, clés de langue à confirmer en jeu).
+
+## Combustible : consommation équilibrée
+
+Le combustible brûle proportionnellement à la puissance (rien ne brûle barres insérées) : une charge de 8 assemblages
+enrichis à 1, barres retirées et bien refroidie, dure environ **4 h réelles** (2 à 12 h vérifiées par les tests) ; la
+puissance baisse peu à peu à mesure que le combustible s'use, puis tombe à zéro à l'épuisement. Moins enrichi = moins
+longtemps. Tout se règle avec `BASE_LIFETIME_S` et `BURNUP_PENALTY` dans `ReactorSimulator` (valeurs à ajuster en jouant).
+
+## Feuille de route (reste à faire)
+
+1. Persistance des structures assemblées ; pupitre fonctionnel (relais posé, mesures affichées) ; duplication du relais.
+2. Tuyaux et réseau de circuit : limites de pression/température selon le matériau du tuyau, circuit fermé ou ouvert,
+   échange de pression/chaleur/débit entre structures reliées (la plus faible pièce limite le circuit).
+3. Pompes, échangeur (générateur de vapeur : chaleur du primaire vers le secondaire sans mélange), condenseur,
+   pressuriseur, tour de refroidissement actifs.
+4. Turbines (vapeur -> mouvement Create) et alternateur ; vannes.
+5. Uranium (minerai), enrichissement (chaîne de machines), combustible usé, eau lourde, acier ; recettes de craft + JEI.
+6. Vrai mécanisme des barres de contrôle, sécurités (arrêt d'urgence, fuite, surpression) ; scènes Ponder des circuits.
+7. Compilation et test en jeu du module Forge ; équilibrage ; portage 1.19.2.
