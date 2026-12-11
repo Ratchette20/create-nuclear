@@ -13,8 +13,12 @@ import math
 import os
 import random
 import shutil
+import sys
 
 from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ponder_data  # noqa: E402  (schémas et textes Ponder)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "forge", "src", "main", "resources")
 ASSETS = os.path.join(ROOT, "assets", "createnuclear")
@@ -689,7 +693,7 @@ def check_against_core():
 
 def main():
     check_against_core()
-    for sub in ("textures", "blockstates", "models", "lang"):
+    for sub in ("textures", "blockstates", "models", "lang", "ponder"):
         shutil.rmtree(os.path.join(ASSETS, sub), ignore_errors=True)
     shutil.rmtree(os.path.join(DATA, MOD), ignore_errors=True)
     shutil.rmtree(os.path.join(DATA, "minecraft"), ignore_errors=True)
@@ -783,6 +787,19 @@ def main():
         en[f"item.{MOD}.{name}"] = nen
         write_json(f"{ASSETS}/models/item/{name}.json",
                    {"parent": "minecraft:item/generated", "textures": {"layer0": f"{MOD}:item/{name}"}})
+    # Ponder : schémas .nbt + textes ; chaque bloc cité doit exister dans le mod.
+    known = {b[0] for b in blocks}
+    for name, (_, bl) in ponder_data.schematics().items():
+        for spec in bl.values():
+            ident = (spec if isinstance(spec, str) else spec[0]).split(":")[1]
+            assert ident in known, f"schéma Ponder {name} : bloc inconnu {ident}"
+    ponder_data.write_all(ASSETS)
+    pdir = os.path.join(ROOT, "..", "java", "io", "github", "ratchette20", "createnuclear", "ponder")
+    os.makedirs(pdir, exist_ok=True)
+    with open(os.path.join(pdir, "PonderCatalog.java"), "w", encoding="utf-8") as f:
+        f.write(ponder_data.java_catalog())
+    fr.update(ponder_data.lang("fr"))
+    en.update(ponder_data.lang("en"))
     write_json(f"{ASSETS}/lang/fr_fr.json", fr)
     write_json(f"{ASSETS}/lang/en_us.json", en)
 

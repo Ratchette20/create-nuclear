@@ -119,3 +119,10 @@ Java 17 est requis pour le module `forge`.
 sans accès aux dépôts de Forge et de Create. Il faut s'attendre à quelques erreurs de compilation au premier build ;
 la version de Forge dans `gradle.properties` (47.4.0) est aussi à confirmer. Les signaler telles quelles permet de les
 corriger vite.
+
+## Tutoriels Ponder
+
+Scènes animées façon Create (touche W sur un bloc/objet) : cuve, matériaux mélangés, pressuriseur, générateur de vapeur,
+condenseur, tour de refroidissement, assemblage + relais. Les schémas `.nbt` et les textes (fr/en) sont générés par
+`tools/ponder_data.py` ; `PonderCatalog.java` est généré aussi. **Non vérifié** : le code Ponder suit la doc de la branche 1.21.1
+et n'a jamais été compilé contre la version 1.20.1 (noms de paquets, clés de langue à confirmer en jeu).
