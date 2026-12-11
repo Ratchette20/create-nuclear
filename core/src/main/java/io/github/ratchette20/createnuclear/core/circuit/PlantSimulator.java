@@ -1,0 +1,219 @@
+package io.github.ratchette20.createnuclear.core.circuit;
+
+import io.github.ratchette20.createnuclear.core.circuit.CircuitGraph.Circuit;
+import io.github.ratchette20.createnuclear.core.circuit.CircuitGraph.Node;
+import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
+import io.github.ratchette20.createnuclear.core.structure.StructureKind;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Fait vivre une centrale : chaque circuit a une température, une pression et une quantité de fluide partagées
+ * par toutes ses structures. Les cuves y déposent leur chaleur, l'échangeur la passe du primaire au secondaire,
+ * le condenseur et la tour la rejettent. Le pressuriseur maintient la pression d'un circuit fermé.
+ * Simplifications : un seul fluide (eau), pas de turbine pour l'instant (la vapeur n'est pas encore consommée).
+ */
+public final class PlantSimulator {
+
+    public static final double AMBIENT_C = ReactorSimulator.AMBIENT_C;
+    /** Eau : 4,18 kJ/(kg·K), 1 case = 1 m³ = 1000 kg. */
+    public static final double WATER_KJ_PER_K_BLOCK = 4180.0;
+    public static final double BLOCK_FLUID_MB = 1000.0;
+    /** Conductance de l'échangeur, kW/K par case d'intérieur et par unité d'échange de chaleur. */
+    public static final double EXCHANGER_KW_PER_K_BLOCK = 40.0;
+    public static final double TOWER_KW_PER_K_BLOCK = 30.0;
+    public static final double CONDENSER_KW_PER_K_BLOCK = 15.0;
+    /** Chaleur latente de vaporisation de l'eau, kJ/kg (1 kg ≈ 1 mB). */
+    public static final double LATENT_KJ_PER_MB = 2.257;
+    /** Pression de consigne par défaut d'un pressuriseur, en bar. */
+    public static final double DEFAULT_SETPOINT_BAR = 60.0;
+    /** Fuite d'un circuit percé : part du fluide perdue par seconde. */
+    public static final double LEAK_PER_S = 0.05;
+
+    public enum Status { NORMAL, OVERPRESSURE, OVERHEAT, LEAK }
+
+    /** Ce que chaque structure d'un circuit "voit" : identique pour toutes (c'est ce qui se transmet par les tuyaux). */
+    public record Reading(int circuit, boolean closed, double temperatureC, double pressureBar,
+                          double fluidFraction, Status status, String weakest) {}
+
+    private static final class State {
+        double temperatureC = AMBIENT_C;
+        double pressureBar = 1.0;
+        double fluidMb;
+        double initialMb;
+        boolean leaking;
+        Status status = Status.NORMAL;
+        String weakest = "";
+        double flow = 1.0;
+        double heatInKw;
+    }
+
+    private final CircuitGraph graph;
+    private final List<Circuit> circuits;
+    private final State[] states;
+    private final Map<String, ReactorSimulator> reactors = new HashMap<>();
+    private final Map<String, Double> rods = new HashMap<>();
+    private final Map<String, Double> setpoints = new HashMap<>();
+    private final Map<String, ReactorSimulator.Status> reactorStatus = new HashMap<>();
+
+    public PlantSimulator(CircuitGraph graph) {
+        this.graph = graph;
+        this.circuits = graph.circuits();
+        this.states = new State[circuits.size()];
+        for (Circuit c : circuits) {
+            State s = new State();
+            s.initialMb = s.fluidMb = c.volume() * BLOCK_FLUID_MB;
+            states[c.index()] = s;
+        }
+    }
+
+    public PlantSimulator addReactor(String nodeId, ReactorSimulator sim) {
+        requireKind(nodeId, StructureKind.REACTOR_VESSEL);
+        reactors.put(nodeId, sim);
+        rods.put(nodeId, 1.0);
+        return this;
+    }
+
+    public void setRods(String nodeId, double insertion) {
+        rods.put(nodeId, insertion);
+    }
+
+    public void setSetpoint(String pressurizerId, double bar) {
+        requireKind(pressurizerId, StructureKind.PRESSURIZER);
+        setpoints.put(pressurizerId, bar);
+    }
+
+    /** Débit des pompes du circuit qui contient ce côté de structure, de 0 à 1. */
+    public void setFlow(String nodeId, int side, double flow) {
+        states[circuitIndex(nodeId, side)].flow = Math.max(0, Math.min(1, flow));
+    }
+
+    public Reading read(String nodeId, int side) {
+        int i = circuitIndex(nodeId, side);
+        State s = states[i];
+        return new Reading(i, circuits.get(i).closed() && !s.leaking, s.temperatureC, s.pressureBar,
+                s.initialMb == 0 ? 0 : s.fluidMb / s.initialMb, s.status, s.weakest);
+    }
+
+    public Reading read(String nodeId) {
+        return read(nodeId, 0);
+    }
+
+    public ReactorSimulator.Status reactorStatus(String nodeId) {
+        return reactorStatus.getOrDefault(nodeId, ReactorSimulator.Status.NORMAL);
+    }
+
+    public List<Circuit> circuits() {
+        return circuits;
+    }
+
+    public void step(double dt) {
+        for (State s : states) {
+            s.heatInKw = 0;
+        }
+        // 1. Cuves : elles voient la température et le débit effectif de leur circuit.
+        for (Map.Entry<String, ReactorSimulator> e : reactors.entrySet()) {
+            State s = states[circuitIndex(e.getKey(), 0)];
+            double effectiveFlow = s.flow * fluidFraction(s);
+            reactorStatus.put(e.getKey(), e.getValue().step(rods.get(e.getKey()), effectiveFlow, s.temperatureC, dt));
+            s.heatInKw += e.getValue().lastHeatOutKw();
+        }
+        // 2. Échangeurs, condenseurs, tours.
+        for (Node n : graph.nodes().values()) {
+            switch (n.kind()) {
+                case STEAM_GENERATOR -> {
+                    State p = states[circuitIndex(n.id(), 0)];
+                    State q = states[circuitIndex(n.id(), 1)];
+                    double flow = Math.min(p.flow * fluidFraction(p), q.flow * fluidFraction(q));
+                    double kw = n.stats().heatTransfer() * EXCHANGER_KW_PER_K_BLOCK * n.volume() * flow
+                            * (p.temperatureC - q.temperatureC);
+                    p.heatInKw -= kw;
+                    q.heatInKw += kw;
+                }
+                case COOLING_TOWER -> reject(n, TOWER_KW_PER_K_BLOCK);
+                case CONDENSER -> reject(n, CONDENSER_KW_PER_K_BLOCK);
+                default -> { }
+            }
+        }
+        // 3. Température, pression, fuites, limites.
+        for (Circuit c : circuits) {
+            advance(c, states[c.index()], dt);
+        }
+    }
+
+    private void reject(Node n, double kwPerKBlock) {
+        State s = states[circuitIndex(n.id(), 0)];
+        double kw = n.stats().heatTransfer() * kwPerKBlock * n.volume() * s.flow * fluidFraction(s)
+                * Math.max(0, s.temperatureC - AMBIENT_C);
+        s.heatInKw -= kw;
+    }
+
+    private void advance(Circuit c, State s, double dt) {
+        double fraction = fluidFraction(s);
+        double capacity = c.volume() * WATER_KJ_PER_K_BLOCK * Math.max(0.02, fraction);
+        s.temperatureC += s.heatInKw * dt / capacity;
+        s.temperatureC = Math.max(s.temperatureC, AMBIENT_C);
+
+        boolean open = !c.closed() || s.leaking;
+        if (open && s.temperatureC > 100.0) {
+            // À l'air libre l'eau ne dépasse pas 100 °C : l'excès de chaleur part en vapeur, donc en fluide perdu.
+            double excessKj = (s.temperatureC - 100.0) * capacity;
+            s.fluidMb = Math.max(0, s.fluidMb - excessKj / LATENT_KJ_PER_MB);
+            s.temperatureC = 100.0;
+        }
+        if (s.leaking) {
+            s.fluidMb = Math.max(0, s.fluidMb - s.initialMb * LEAK_PER_S * dt);
+        }
+
+        double saturation = Math.max(1.0, Math.pow(s.temperatureC / 100.0, 4));
+        double setpoint = pressurizerSetpoint(c);
+        s.pressureBar = open ? 1.0 : Math.max(saturation, setpoint);
+
+        if (!s.leaking) {
+            if (s.pressureBar > c.maxPressureBar()) {
+                s.status = Status.OVERPRESSURE;
+                s.weakest = c.weakestPressure();
+                s.leaking = true;
+            } else if (s.temperatureC > c.maxTemperatureC()) {
+                s.status = Status.OVERHEAT;
+                s.weakest = c.weakestTemperature();
+                s.leaking = true;
+            }
+        }
+        if (s.leaking && s.status == Status.NORMAL) {
+            s.status = Status.LEAK;
+        }
+    }
+
+    private double pressurizerSetpoint(Circuit c) {
+        double best = 0;
+        for (Node n : graph.nodes().values()) {
+            if (n.kind() == StructureKind.PRESSURIZER && c.contains(n.id(), 0)) {
+                best = Math.max(best, setpoints.getOrDefault(n.id(), DEFAULT_SETPOINT_BAR));
+            }
+        }
+        return best;
+    }
+
+    private static double fluidFraction(State s) {
+        return s.initialMb == 0 ? 0 : s.fluidMb / s.initialMb;
+    }
+
+    private int circuitIndex(String nodeId, int side) {
+        for (Circuit c : circuits) {
+            if (c.contains(nodeId, side)) {
+                return c.index();
+            }
+        }
+        throw new IllegalArgumentException("structure inconnue : " + nodeId + " côté " + side);
+    }
+
+    private void requireKind(String id, StructureKind kind) {
+        Node n = graph.node(id);
+        if (n == null || n.kind() != kind) {
+            throw new IllegalArgumentException(id + " n'est pas un(e) " + kind);
+        }
+    }
+}

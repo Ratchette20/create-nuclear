@@ -61,6 +61,7 @@ public final class ReactorSimulator {
     private double decayPower = 0.0;
     /** Fraction de combustible consommée, 0 (neuf) à 1 (épuisé). */
     private double burnup = 0.0;
+    private double lastHeatOutKw = 0.0;
 
     /**
      * @param vessel         caractéristiques de la cuve (déduites de ses parois)
@@ -106,6 +107,7 @@ public final class ReactorSimulator {
         double heatOutKw = flow * vessel.heatTransfer() * 1500.0 * ratedPowerMw * fuelAssemblies
                 * Math.max(0, temperatureC - coolantC) / 300.0;
         double capacityKjPerK = vessel.heatCapacityKjK() * Math.max(1, fuelAssemblies);
+        lastHeatOutKw = heatOutKw;
         temperatureC += (heatInKw - heatOutKw) * dt / capacityKjPerK;
         temperatureC = Math.max(temperatureC, Math.min(coolantC, AMBIENT_C));
 
@@ -130,6 +132,11 @@ public final class ReactorSimulator {
 
     public boolean isDepleted() {
         return burnup >= 1.0;
+    }
+
+    /** Chaleur cédée au fluide lors du dernier pas, en kW (à fournir au circuit). */
+    public double lastHeatOutKw() {
+        return lastHeatOutKw;
     }
 
     public double power() {
