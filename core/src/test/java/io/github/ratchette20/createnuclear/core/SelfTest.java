@@ -128,6 +128,23 @@ public final class SelfTest {
         check(copperFails > 0 && (steelFails < 0 || steelFails > copperFails),
                 "sans refroidissement, la cuve en cuivre cède avant celle en acier (" + copperFails + " s / " + steelFails + " s)");
 
+        // Consommation de combustible : équilibrée (ni trop vite, ni infinie).
+        check(ReactorSimulator.fullPowerLifetimeS(1.0) == 3600.0, "enrichissement 1 : 1 h à pleine puissance");
+        check(ReactorSimulator.fullPowerLifetimeS(0.2) < ReactorSimulator.fullPowerLifetimeS(1.0),
+                "moins enrichi : dure moins longtemps");
+        ReactorSimulator idle = new ReactorSimulator(steel, 8, 10);
+        run(idle, 1.0, 1.0, 20, 1800);
+        check(idle.burnup() < 0.001, "barres insérées : presque rien ne brûle (" + idle.burnup() + ")");
+        ReactorSimulator life = new ReactorSimulator(steel, 8, 10);
+        int hours = 0;
+        for (; hours < 60 && !life.isDepleted(); hours++) {
+            run(life, 0.0, 1.0, 20, 3600);
+            System.out.println("  h" + (hours + 1) + " burnup=" + life.burnup() + " power=" + life.power() + " T=" + life.temperatureC());
+        }
+        check(life.isDepleted() && hours >= 2 && hours <= 12, "une charge à barres retirées dure entre 2 et 12 h (" + hours + " h)");
+        run(life, 0.0, 1.0, 20, 60);
+        check(life.thermalPowerMw() == 0, "combustible épuisé : plus de puissance");
+
         // Sans combustible : aucune puissance.
         ReactorSimulator empty = new ReactorSimulator(steel, 0, 10);
         run(empty, 0.0, 1.0, 20, 60);

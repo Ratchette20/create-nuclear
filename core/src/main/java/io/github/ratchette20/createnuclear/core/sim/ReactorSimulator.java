@@ -28,6 +28,19 @@ public final class ReactorSimulator {
     /** Puissance thermique d'un assemblage chargé à enrichissement 1, en MW. */
     public static final double BASE_ASSEMBLY_MW = 10.0;
 
+    /**
+     * Durée de vie d'un assemblage d'enrichissement 1 à pleine puissance, en secondes réelles (1 h).
+     * Un assemblage moins enrichi dure moins longtemps : voir {@link #fullPowerLifetimeS(double)}.
+     */
+    public static final double BASE_LIFETIME_S = 3600.0;
+    /** Perte de réactivité d'un combustible entièrement brûlé (poisons de fission, simplifié). */
+    public static final double BURNUP_PENALTY = 0.04;
+
+    /** Secondes de fonctionnement à pleine puissance avant épuisement, pour un enrichissement donné (0..1). */
+    public static double fullPowerLifetimeS(double enrichment) {
+        return BASE_LIFETIME_S * (0.5 + clamp(enrichment, 0, 1)) / 1.5;
+    }
+
     public enum Status { NORMAL, OVERPRESSURE, OVERHEAT }
 
     /** Simulateur d'une cuve détectée : assemblages chargés et enrichissement moyen tirés de la structure. */
@@ -46,6 +59,8 @@ public final class ReactorSimulator {
     private double power = MIN_POWER;
     private double temperatureC = AMBIENT_C;
     private double decayPower = 0.0;
+    /** Fraction de combustible consommée, 0 (neuf) à 1 (épuisé). */
+    private double burnup = 0.0;
 
     /**
      * @param vessel         caractéristiques de la cuve (déduites de ses parois)
@@ -65,7 +80,7 @@ public final class ReactorSimulator {
     public double reactivity(double rodInsertion) {
         double rod = clamp(rodInsertion, 0, 1);
         double k = K_MAX - (K_MAX - K_MIN) * rod;
-        return k - TEMP_COEFFICIENT * (temperatureC - AMBIENT_C);
+        return k - BURNUP_PENALTY * burnup - TEMP_COEFFICIENT * (temperatureC - AMBIENT_C);
     }
 
     /**
@@ -77,9 +92,11 @@ public final class ReactorSimulator {
     public Status step(double rodInsertion, double coolantFlow, double coolantC, double dt) {
         double k = reactivity(rodInsertion);
         power = clamp(power * Math.exp((k - 1.0) * dt / GENERATION_TIME_S), MIN_POWER, MAX_POWER);
-        if (fuelAssemblies == 0) {
+        if (fuelAssemblies == 0 || isDepleted()) {
             power = 0;
         }
+        // Consommation proportionnelle à la puissance : à l'arrêt, presque rien ne brûle.
+        burnup = Math.min(1.0, burnup + power * dt / fullPowerLifetimeS(ratedPowerMw / BASE_ASSEMBLY_MW));
 
         decayPower += (power - decayPower) * Math.min(1.0, dt / DECAY_TIME_S);
         double heatInKw = (thermalPowerMw() + DECAY_HEAT_FRACTION * decayPower * ratedPowerMw * fuelAssemblies) * 1000.0;
@@ -104,6 +121,15 @@ public final class ReactorSimulator {
     /** Pression de vapeur saturante approchée : 1 bar à 100 °C, ~81 bar à 300 °C. */
     public double pressureBar() {
         return Math.max(1.0, Math.pow(temperatureC / 100.0, 4));
+    }
+
+    /** Fraction de combustible consommée (0 à 1). */
+    public double burnup() {
+        return burnup;
+    }
+
+    public boolean isDepleted() {
+        return burnup >= 1.0;
     }
 
     public double power() {
