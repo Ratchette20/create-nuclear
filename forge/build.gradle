@@ -21,7 +21,10 @@ minecraft {
         configureEach {
             workingDirectory project.file('run')
             property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
+            property 'forge.logging.console.level', 'info'
+            // Create (et d'autres mods à mixins) sont publiés avec des noms SRG : le refmap doit être retraduit en dev.
+            property 'mixin.env.remapRefMap', 'true'
+            property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
             mods {
                 "${mod_id}" {
                     source sourceSets.main
@@ -32,6 +35,8 @@ minecraft {
         server { property 'forge.enabledGameTestNamespaces', mod_id; args '--nogui' }
     }
 }
+
+tasks.configureEach { t -> if (t.name.startsWith('prepareRun')) t.dependsOn('createSrgToMcp') }
 
 repositories {
     // Chaque dépôt n'est interrogé que pour ses propres groupes (un dépôt lent ou en panne ne bloque plus le reste).
