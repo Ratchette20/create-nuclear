@@ -21,7 +21,7 @@
   "message.createnuclear.assembly.incomplete_shell": "Coque incomplète ou bloc en trop en %s, %s, %s",
   "message.createnuclear.assembly.interior_blocked": "Bloc interdit à l'intérieur en %s, %s, %s",
   "message.createnuclear.assembly.internals_not_allowed": "Composants de cuve interdits dans cette structure (%s, %s, %s)",
-  "message.createnuclear.control_rod": "Grappe insérée à %s %%",
+  "message.createnuclear.control_rod": "Grappe insérée à %s %% (signal Redstone : 0 = insérée, 15 = retirée)",
   "tooltip.createnuclear.relay.bound": "Lié à : %s",
   "tooltip.createnuclear.relay.position": "%s en %s, %s, %s",
   "tooltip.createnuclear.relay.blank": "Utiliser la clé d'assemblage sur une structure pour l'encoder",

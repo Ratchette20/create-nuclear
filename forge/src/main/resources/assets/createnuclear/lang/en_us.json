@@ -21,7 +21,7 @@
   "message.createnuclear.assembly.incomplete_shell": "Incomplete shell or extra block at %s, %s, %s",
   "message.createnuclear.assembly.interior_blocked": "Forbidden block inside at %s, %s, %s",
   "message.createnuclear.assembly.internals_not_allowed": "Vessel internals not allowed in this structure (%s, %s, %s)",
-  "message.createnuclear.control_rod": "Control rod inserted at %s %%",
+  "message.createnuclear.control_rod": "Control rod inserted at %s %% (Redstone signal: 0 = inserted, 15 = withdrawn)",
   "tooltip.createnuclear.relay.bound": "Linked to: %s",
   "tooltip.createnuclear.relay.position": "%s at %s, %s, %s",
   "tooltip.createnuclear.relay.blank": "Use the assembly wrench on a structure to encode it",

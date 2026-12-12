@@ -141,7 +141,7 @@ recettes, tuyaux.
 1. **Pompes sur énergie cinétique Create** (aujourd'hui : signal Redstone).
 2. **Turbine et alternateur en jeu** : arbre cinétique Create, sortie d'énergie.
 3. **Centrifugeuse d'enrichissement** (remplace le placeholder de craft), combustible usé, eau lourde.
-4. **Vrai mécanisme des barres de contrôle** (levier, signal Redstone) ; effets des incidents (fuite, explosion).
+4. **Effets des incidents** (fuite, explosion, radiations) ; commande des barres depuis un pupitre.
 5. **Ponder** : scènes pour la turbine, les tuyaux, les circuits (BWR, deux circuits), l'enrichissement ; JEI.
 6. **Compilation et test en jeu du module Forge** (jamais compilé) ; équilibrage ; portage 1.19.2.
 
@@ -200,3 +200,9 @@ grande ouverte (provisoire). Pompes et vannes (blocs pilotés par Redstone) : un
 30 cases de circuit ; sans pompe, circulation naturelle à 15 %) ; une vanne alimentée se ferme et coupe le réseau. Pas encore :
 pompes sur énergie cinétique Create, alternateur physique.
 Cœur de simulation testé ; blocs et branchement Forge non compilés.
+
+## Barres de contrôle
+
+Pilotées par signal Redstone, sûres par construction : sans signal la grappe est entièrement insérée (réacteur étouffé),
+un signal de 15 la retire ; les intensités intermédiaires donnent les positions par quarts. La cuve lit l'insertion
+moyenne de ses grappes. Clic droit : affiche l'insertion. Non compilé.
