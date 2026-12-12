@@ -678,6 +678,17 @@ ITEMS = [   # (nom, fonction, français, anglais)
 SIMPLE_ITEMS = {"raw_uranium", "crushed_uranium", "yellowcake", "raw_lead", "lead_ingot", "steel_ingot"}
 
 MESSAGES_FR = {
+    "message.createnuclear.console.inserted": "Relais réseau inséré dans le pupitre",
+    "message.createnuclear.console.removed": "Relais réseau retiré",
+    "message.createnuclear.console.has_relay": "Ce pupitre contient déjà un relais (accroupi, main vide : le reprendre)",
+    "message.createnuclear.console.no_relay": "Aucun relais dans ce pupitre",
+    "message.createnuclear.console.signal_lost": "Signal perdu : la structure n'est plus assemblée",
+    "message.createnuclear.console.header": "— %s —",
+    "message.createnuclear.console.temperature": "Température : %s °C",
+    "message.createnuclear.console.pressure": "Pression : %s bar",
+    "message.createnuclear.console.power": "Puissance thermique : %s MW",
+    "message.createnuclear.console.status": "État : %s",
+    "message.createnuclear.console.fluid": "Fluide : %s (%s mB)",
     "message.createnuclear.assembly.success": "Structure assemblée : %s (volume intérieur %s)",
     "message.createnuclear.assembly.relay_encoded": "Relais réseau encodé",
     "message.createnuclear.assembly.no_blank_relay": "Aucun relais vierge : la structure est assemblée mais rien n'a été encodé",
@@ -694,6 +705,17 @@ MESSAGES_FR = {
     "tooltip.createnuclear.relay.blank": "Utiliser la clé d'assemblage sur une structure pour l'encoder",
 }
 MESSAGES_EN = {
+    "message.createnuclear.console.inserted": "Network relay inserted into the console",
+    "message.createnuclear.console.removed": "Network relay removed",
+    "message.createnuclear.console.has_relay": "This console already holds a relay (sneak with an empty hand to take it)",
+    "message.createnuclear.console.no_relay": "No relay in this console",
+    "message.createnuclear.console.signal_lost": "Signal lost: the structure is no longer assembled",
+    "message.createnuclear.console.header": "— %s —",
+    "message.createnuclear.console.temperature": "Temperature: %s °C",
+    "message.createnuclear.console.pressure": "Pressure: %s bar",
+    "message.createnuclear.console.power": "Thermal power: %s MW",
+    "message.createnuclear.console.status": "Status: %s",
+    "message.createnuclear.console.fluid": "Fluid: %s (%s mB)",
     "message.createnuclear.assembly.success": "Structure assembled: %s (interior volume %s)",
     "message.createnuclear.assembly.relay_encoded": "Network relay encoded",
     "message.createnuclear.assembly.no_blank_relay": "No blank relay: the structure is assembled but nothing was encoded",

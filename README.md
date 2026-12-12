@@ -181,3 +181,9 @@ monde (toutes les 30 s et à l'arrêt) et les réassemble au démarrage depuis l
 déjà : une cuve est simulée chaque seconde, chunk chargé uniquement, avec un refroidissement provisoire (débit nominal,
 eau à 20 °C) en attendant que les circuits (`core/circuit`) soient branchés aux blocs. Arrêt d'urgence automatique et
 sauvegarde de l'état des circuits : prêts dans le cœur de simulation.
+
+## Pupitres fonctionnels
+
+Les pupitres portent un relais : clic droit avec un relais encodé pour l'insérer, main vide pour lire les mesures
+(température, pression, puissance, état, fluide) de la structure liée, accroupi main vide pour le reprendre ; il retombe
+si le pupitre est cassé. Affichage provisoire en messages de chat (un écran en relief viendra plus tard). Non compilé.

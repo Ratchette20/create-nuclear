@@ -28,10 +28,14 @@ public final class ModBlocks {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, CreateNuclear.MOD_ID);
 
     private static final List<RegistryObject<Item>> BLOCK_ITEMS = new ArrayList<>();
+    private static final List<RegistryObject<Block>> CONSOLES = new ArrayList<>();
 
     static {
         for (BlockCatalog.Entry entry : BlockCatalog.BLOCKS) {
             RegistryObject<Block> block = BLOCKS.register(entry.name(), () -> create(entry));
+            if (entry.kind().equals("console")) {
+                CONSOLES.add(block);
+            }
             BLOCK_ITEMS.add(ITEMS.register(entry.name(), () -> new BlockItem(block.get(), new Item.Properties())));
         }
     }
@@ -51,6 +55,11 @@ public final class ModBlocks {
             case "control_rod" -> new ControlRodBlock(props);
             default -> new Block(props);
         };
+    }
+
+    /** Les quatre pupitres : ce sont eux qui portent un relais (voir ConsoleBlockEntity). */
+    public static List<RegistryObject<Block>> consoles() {
+        return Collections.unmodifiableList(CONSOLES);
     }
 
     public static List<RegistryObject<Item>> blockItems() {

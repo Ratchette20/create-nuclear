@@ -1,5 +1,6 @@
 package io.github.ratchette20.createnuclear;
 
+import io.github.ratchette20.createnuclear.registry.ModBlockEntities;
 import io.github.ratchette20.createnuclear.registry.ModBlocks;
 import io.github.ratchette20.createnuclear.registry.ModItems;
 import io.github.ratchette20.createnuclear.registry.ModTabs;
@@ -18,6 +19,7 @@ public final class CreateNuclear {
     public CreateNuclear() {
         var modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ModBlocks.register(modBus);
+        ModBlockEntities.register(modBus);
         ModItems.register(modBus);
         ModTabs.register(modBus);
         MinecraftForge.EVENT_BUS.addListener(ServerStructures::onServerStopped);
