@@ -22,6 +22,10 @@
     "createnuclear:fluid_port",
     "createnuclear:fuel_channel",
     "createnuclear:control_rod",
+    "createnuclear:uranium_ore",
+    "createnuclear:deepslate_uranium_ore",
+    "createnuclear:lead_ore",
+    "createnuclear:deepslate_lead_ore",
     "createnuclear:graphite_moderator",
     "createnuclear:neutron_reflector"
   ]

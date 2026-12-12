@@ -37,6 +37,10 @@ public final class BlockCatalog {
             new Entry("fluid_port", 5.0F, "brass", "cube"),
             new Entry("fuel_channel", 4.0F, null, "fuel_channel"),
             new Entry("control_rod", 4.0F, null, "control_rod"),
+            new Entry("uranium_ore", 3.0F, null, "cube"),
+            new Entry("deepslate_uranium_ore", 3.0F, null, "cube"),
+            new Entry("lead_ore", 3.0F, null, "cube"),
+            new Entry("deepslate_lead_ore", 3.0F, null, "cube"),
             new Entry("graphite_moderator", 3.0F, null, "cube"),
             new Entry("neutron_reflector", 4.0F, null, "cube")
     );

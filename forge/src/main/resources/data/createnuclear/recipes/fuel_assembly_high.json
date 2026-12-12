@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnuclear:fuel_assembly_low"
+    },
+    {
+      "item": "createnuclear:fuel_assembly_low"
+    },
+    {
+      "item": "createnuclear:fuel_assembly_low"
+    },
+    {
+      "item": "createnuclear:steel_ingot"
+    }
+  ],
+  "result": {
+    "item": "createnuclear:fuel_assembly_high",
+    "count": 1
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "IYI",
+    "IYI",
+    "SYS"
+  ],
+  "key": {
+    "I": {
+      "item": "create:iron_sheet"
+    },
+    "Y": {
+      "item": "createnuclear:yellowcake"
+    },
+    "S": {
+      "item": "createnuclear:steel_ingot"
+    }
+  },
+  "result": {
+    "item": "createnuclear:fuel_assembly_natural",
+    "count": 1
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "type": "create:splashing",
+  "ingredients": [
+    {
+      "item": "createnuclear:crushed_uranium"
+    }
+  ],
+  "results": [
+    {
+      "item": "createnuclear:yellowcake",
+      "count": 1
+    }
+  ]
+}

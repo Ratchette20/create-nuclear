@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LSL",
+    "SGS",
+    "LSL"
+  ],
+  "key": {
+    "L": {
+      "item": "createnuclear:lead_ingot"
+    },
+    "S": {
+      "item": "createnuclear:steel_ingot"
+    },
+    "G": {
+      "item": "minecraft:glowstone_dust"
+    }
+  },
+  "result": {
+    "item": "createnuclear:neutron_reflector",
+    "count": 1
+  }
+}

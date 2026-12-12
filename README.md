@@ -160,3 +160,16 @@ au-delà, fuite. La turbine (`TURBINE`, nouveau contrôleur) prélève la vapeur
 Trois assemblages : naturel (enrichissement 0,2), enrichi (0,5), très enrichi (1,0), reconnaissables à la couleur des
 pastilles (olive, vert, turquoise). Passer au niveau suivant coûte 3 assemblages du niveau courant (équilibre testé :
 chaque étape rend 1,0 à 1,2 fois l'énergie consommée). L'emplacement de combustible a 4 états (vide + 3 niveaux).
+
+## Ressources et recettes
+
+- **Minerais** (génération dans le monde, données JSON) : uranium rare et profond (2 filons de 5 par chunk, y -64 à 16),
+  plomb plus courant (6 filons de 9, y -48 à 64). Chaque minerai a une variante des abîmes ; Toucher de soie et Fortune
+  fonctionnent.
+- **Chaîne de l'uranium** : uranium brut -> concassage (Create) -> uranium concassé -> lavage au ventilateur (Create) ->
+  yellowcake -> assemblage naturel. Plomb : fonderie / haut fourneau. Acier : mélangeur chauffé (Create), 2 fer + charbon.
+- **Enrichissement** : *placeholder* (3 assemblages + 1 lingot d'acier pour 1 du niveau supérieur) en attendant la
+  centrifugeuse, pas encore faite.
+- **Recettes de craft** : coques, contrôleurs, ports, pupitres, intérieur de cuve, clé, relais vierge (33 recettes,
+  `tools/recipes_data.py`). Les recettes Create (concassage, lavage, mélange) suivent le format de Create 0.5/6.0 :
+  à confirmer en jeu. La duplication d'un relais (copie des données) demande une recette spéciale en Java : à faire.

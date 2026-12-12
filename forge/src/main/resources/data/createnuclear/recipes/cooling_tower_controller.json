@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ECE",
+    "RSR",
+    "BXB"
+  ],
+  "key": {
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "createnuclear:steel_casing"
+    },
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "X": {
+      "item": "minecraft:water_bucket"
+    }
+  },
+  "result": {
+    "item": "createnuclear:cooling_tower_controller",
+    "count": 1
+  }
+}

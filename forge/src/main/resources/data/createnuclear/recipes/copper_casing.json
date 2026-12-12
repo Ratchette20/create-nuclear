@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "S S",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "create:copper_sheet"
+    }
+  },
+  "result": {
+    "item": "createnuclear:copper_casing",
+    "count": 4
+  }
+}

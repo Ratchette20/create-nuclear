@@ -52,12 +52,27 @@ public final class ModItems {
         return FuelTier.NONE;
     }
 
+    /** Matières premières et lingots (voir {@link ItemCatalog#SIMPLE}) : aucun comportement propre. */
+    private static final java.util.Map<String, RegistryObject<Item>> SIMPLE = new java.util.LinkedHashMap<>();
+
+    static {
+        for (String name : ItemCatalog.SIMPLE) {
+            SIMPLE.put(name, ITEMS.register(name, () -> new Item(new Item.Properties())));
+        }
+    }
+
+    public static Item simple(String name) {
+        return SIMPLE.get(name).get();
+    }
+
     private ModItems() {
     }
 
     public static List<RegistryObject<Item>> all() {
-        return List.of(ASSEMBLY_WRENCH, NETWORK_RELAY_BLANK, NETWORK_RELAY,
-                FUEL_ASSEMBLY_NATURAL, FUEL_ASSEMBLY_LOW, FUEL_ASSEMBLY_HIGH);
+        List<RegistryObject<Item>> all = new java.util.ArrayList<>(List.of(ASSEMBLY_WRENCH, NETWORK_RELAY_BLANK,
+                NETWORK_RELAY, FUEL_ASSEMBLY_NATURAL, FUEL_ASSEMBLY_LOW, FUEL_ASSEMBLY_HIGH));
+        all.addAll(SIMPLE.values());
+        return all;
     }
 
     public static void register(IEventBus modBus) {
