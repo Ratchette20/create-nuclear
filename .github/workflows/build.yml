@@ -27,5 +27,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Diagnostic des dépôts Maven
+        continue-on-error: true
+        run: |
+          for u in \
+            dev/engine-room/flywheel/flywheel-forge-api-1.20.1 \
+            dev/engine-room/flywheel/flywheel-forge-1.20.1 \
+            com/simibubi/create/create-1.20.1 \
+            net/createmod/ponder/Ponder-Forge-1.20.1; do
+            echo "=== $u"; curl -sS -m 30 "https://maven.createmod.net/$u/maven-metadata.xml" | grep -E "<version>|<latest>|<release>" | tail -8
+          done
+          echo "=== registrate"; curl -sS -m 30 https://maven.ithundxr.dev/mirror/com/tterrag/registrate/Registrate/maven-metadata.xml | grep -E "<version>" | tail -4
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :forge:build --no-daemon --stacktrace
