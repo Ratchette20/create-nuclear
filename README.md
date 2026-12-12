@@ -128,7 +128,7 @@ et n'a jamais été compilé contre la version 1.20.1 (noms de paquets, clés de
 ## Combustible : consommation équilibrée
 
 Le combustible brûle proportionnellement à la puissance (rien ne brûle barres insérées) : une charge de 8 assemblages
-enrichis à 1, barres retirées et bien refroidie, dure environ **4 h réelles** (2 à 12 h vérifiées par les tests) ; la
+enrichis à 1, barres retirées et bien refroidie, dure environ **3 à 4 h réelles** (2 à 12 h vérifiées par les tests) ; la
 puissance baisse peu à peu à mesure que le combustible s'use, puis tombe à zéro à l'épuisement. Moins enrichi = moins
 longtemps. Tout se règle avec `BASE_LIFETIME_S` et `BURNUP_PENALTY` dans `ReactorSimulator` (valeurs à ajuster en jouant).
 
@@ -141,7 +141,7 @@ recettes, tuyaux.
 1. **Pompes sur énergie cinétique Create** (aujourd'hui : signal Redstone).
 2. **Turbine et alternateur en jeu** : arbre cinétique Create, sortie d'énergie.
 3. **Centrifugeuse d'enrichissement** (remplace le placeholder de craft), combustible usé, eau lourde.
-4. **Effets des incidents** (fuite, explosion, radiations) ; commande des barres depuis un pupitre.
+4. **Radiations** (zone contaminée après une fusion), commande des barres depuis un pupitre.
 5. **Ponder** : scènes pour la turbine, les tuyaux, les circuits (BWR, deux circuits), l'enrichissement ; JEI.
 6. **Compilation et test en jeu du module Forge** (jamais compilé) ; équilibrage ; portage 1.19.2.
 
@@ -206,3 +206,11 @@ Cœur de simulation testé ; blocs et branchement Forge non compilés.
 Pilotées par signal Redstone, sûres par construction : sans signal la grappe est entièrement insérée (réacteur étouffé),
 un signal de 15 la retire ; les intensités intermédiaires donnent les positions par quarts. La cuve lit l'insertion
 moyenne de ses grappes. Clic droit : affiche l'insertion. Non compilé.
+
+## Enrichissement, matériaux et incidents
+
+La réactivité du cœur dépend de l'enrichissement : plus c'est enrichi, plus le cœur chauffe à l'équilibre (naturel ≈ 120 °C,
+enrichi ≈ 190 °C, très enrichi ≈ 290 °C, soit environ 70 bar de vapeur saturante). Un combustible puissant exige donc une coque
+solide (acier) : une cuve en cuivre (60 bar) chargée en très enrichi cède. Défaut non normal pendant 20 s = **fusion** :
+explosion et structure détruite (`PlantRuntime.drainIncidents`). Un circuit qui dépasse la limite de son maillon faible (pression
+ou température) **fuit** : vapeur brûlante autour du contrôleur, perte de fluide. Une charge dure 3 à 4 h réelles. Non compilé côté effets.

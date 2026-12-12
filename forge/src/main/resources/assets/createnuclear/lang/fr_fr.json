@@ -1,5 +1,6 @@
 {
   "itemGroup.createnuclear": "Create Nuclear",
+  "message.createnuclear.meltdown": "Fusion du cœur en %s, %s, %s !",
   "message.createnuclear.console.inserted": "Relais réseau inséré dans le pupitre",
   "message.createnuclear.console.removed": "Relais réseau retiré",
   "message.createnuclear.console.has_relay": "Ce pupitre contient déjà un relais (accroupi, main vide : le reprendre)",

@@ -11,7 +11,20 @@ import io.github.ratchette20.createnuclear.core.structure.StructureStats;
 public final class ReactorSimulator {
 
     /** Réactivité avec barres totalement retirées / insérées. */
-    public static final double K_MAX = 1.05;
+    /** Réactivité barres retirées, selon l'enrichissement e : K_BASE + K_ENRICHMENT * e (1,02 à 1,08). */
+    public static final double K_BASE = 1.02;
+    public static final double K_ENRICHMENT = 0.06;
+    public static final double K_MAX = K_BASE + K_ENRICHMENT * 0.5;   // valeur de référence : enrichi (0,5)
+
+    /** Réactivité maximale d'un cœur d'enrichissement moyen e (0 à 1). */
+    public static double kMax(double enrichment) {
+        return K_BASE + K_ENRICHMENT * clamp(enrichment, 0, 1);
+    }
+
+    /** Température d'équilibre approximative (barres retirées) : là où le coefficient de température annule l'excès de réactivité. */
+    public static double equilibriumTemperatureC(double enrichment) {
+        return AMBIENT_C + (kMax(enrichment) - 1.0) / TEMP_COEFFICIENT;
+    }
     public static final double K_MIN = 0.90;
     /** Perte de réactivité par °C au-dessus de la température ambiante (effet Doppler, simplifié). */
     public static final double TEMP_COEFFICIENT = 0.00030;
@@ -29,10 +42,10 @@ public final class ReactorSimulator {
     public static final double BASE_ASSEMBLY_MW = 10.0;
 
     /**
-     * Durée de vie d'un assemblage d'enrichissement 1 à pleine puissance, en secondes réelles (1 h).
+     * Durée de vie d'un assemblage d'enrichissement 1 à pleine puissance, en secondes réelles (2 h).
      * Un assemblage moins enrichi dure moins longtemps : voir {@link #fullPowerLifetimeS(double)}.
      */
-    public static final double BASE_LIFETIME_S = 3600.0;
+    public static final double BASE_LIFETIME_S = 7200.0;
     /** Perte de réactivité d'un combustible entièrement brûlé (poisons de fission, simplifié). */
     public static final double BURNUP_PENALTY = 0.04;
 
@@ -80,7 +93,8 @@ public final class ReactorSimulator {
     /** Réactivité effective pour une insertion des barres de 0 (retirées) à 1 (insérées). */
     public double reactivity(double rodInsertion) {
         double rod = clamp(rodInsertion, 0, 1);
-        double k = K_MAX - (K_MAX - K_MIN) * rod;
+        double kMax = kMax(ratedPowerMw / BASE_ASSEMBLY_MW);
+        double k = kMax - (kMax - K_MIN) * rod;
         return k - BURNUP_PENALTY * burnup - TEMP_COEFFICIENT * (temperatureC - AMBIENT_C);
     }
 

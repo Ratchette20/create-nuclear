@@ -728,6 +728,7 @@ ITEMS = [   # (nom, fonction, français, anglais)
 SIMPLE_ITEMS = {"raw_uranium", "crushed_uranium", "yellowcake", "raw_lead", "lead_ingot", "steel_ingot"}
 
 MESSAGES_FR = {
+    "message.createnuclear.meltdown": "Fusion du cœur en %s, %s, %s !",
     "message.createnuclear.console.inserted": "Relais réseau inséré dans le pupitre",
     "message.createnuclear.console.removed": "Relais réseau retiré",
     "message.createnuclear.console.has_relay": "Ce pupitre contient déjà un relais (accroupi, main vide : le reprendre)",
@@ -755,6 +756,7 @@ MESSAGES_FR = {
     "tooltip.createnuclear.relay.blank": "Utiliser la clé d'assemblage sur une structure pour l'encoder",
 }
 MESSAGES_EN = {
+    "message.createnuclear.meltdown": "Core meltdown at %s, %s, %s!",
     "message.createnuclear.console.inserted": "Network relay inserted into the console",
     "message.createnuclear.console.removed": "Network relay removed",
     "message.createnuclear.console.has_relay": "This console already holds a relay (sneak with an empty hand to take it)",

@@ -1,5 +1,6 @@
 {
   "itemGroup.createnuclear": "Create Nuclear",
+  "message.createnuclear.meltdown": "Core meltdown at %s, %s, %s!",
   "message.createnuclear.console.inserted": "Network relay inserted into the console",
   "message.createnuclear.console.removed": "Network relay removed",
   "message.createnuclear.console.has_relay": "This console already holds a relay (sneak with an empty hand to take it)",

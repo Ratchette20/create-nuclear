@@ -4,6 +4,7 @@ import io.github.ratchette20.createnuclear.core.circuit.CircuitGraph;
 import io.github.ratchette20.createnuclear.core.circuit.PlantBuilder;
 import io.github.ratchette20.createnuclear.core.circuit.PlantSimulator;
 import io.github.ratchette20.createnuclear.core.multiblock.WorldView;
+import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
 import io.github.ratchette20.createnuclear.core.structure.StructureKind;
 
 import java.util.HashMap;
@@ -27,6 +28,28 @@ public final class PlantRuntime {
             this.plant = plant;
             this.sim = sim;
         }
+    }
+
+    /** Seuil de défaut du cœur (statut non normal) avant la fusion, en secondes. */
+    public static final double MELTDOWN_AFTER_S = 20.0;
+
+    public enum IncidentType {
+        /** Le circuit a cédé (pression ou température au-delà du maillon faible) : fuite en cours. */
+        LEAK,
+        /** Le cœur est resté en défaut trop longtemps : la structure est détruite. */
+        MELTDOWN
+    }
+
+    public record Incident(String dimension, Vec3i controller, IncidentType type) {}
+
+    private final java.util.List<Incident> incidents = new java.util.ArrayList<>();
+    private final Map<StructureBinding, Double> faultSeconds = new HashMap<>();
+
+    /** Incidents survenus depuis le dernier appel ; la vidange les retire. À exécuter côté Minecraft (effets). */
+    public java.util.List<Incident> drainIncidents() {
+        java.util.List<Incident> out = new java.util.ArrayList<>(incidents);
+        incidents.clear();
+        return out;
     }
 
     private final StructureManager manager;
@@ -83,6 +106,18 @@ public final class PlantRuntime {
                     powerMw, fluidMb);
             if (s.binding().kind() == StructureKind.REACTOR_VESSEL) {
                 manager.setReactorStatus(dimension, s.binding().controller(), r.sim.reactorStatus(id));
+            }
+            if (reading.status() != PlantSimulator.Status.NORMAL) {
+                incidents.add(new Incident(dimension, s.binding().controller(), IncidentType.LEAK));
+            }
+            if (s.binding().kind() == StructureKind.REACTOR_VESSEL) {
+                if (r.sim.reactorStatus(id) == io.github.ratchette20.createnuclear.core.sim.ReactorSimulator.Status.NORMAL) {
+                    faultSeconds.remove(s.binding());
+                } else if (faultSeconds.merge(s.binding(), dt, Double::sum) >= MELTDOWN_AFTER_S) {
+                    faultSeconds.remove(s.binding());
+                    incidents.add(new Incident(dimension, s.binding().controller(), IncidentType.MELTDOWN));
+                    manager.disassemble(dimension, s.binding().controller());
+                }
             }
         }
     }

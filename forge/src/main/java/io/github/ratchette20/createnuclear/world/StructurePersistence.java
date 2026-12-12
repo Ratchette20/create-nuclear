@@ -127,6 +127,42 @@ public final class StructurePersistence {
         data(event.getServer()).snapshot();
     }
 
+    /** Effets des incidents : fuite (vapeur brûlante, un coup toutes les 4 s) et fusion (explosion, structure détruite). */
+    private static void applyIncidents(MinecraftServer server, int tick) {
+        for (var incident : ServerStructures.runtime().drainIncidents()) {
+            ServerLevel level = level(server, incident.dimension());
+            if (level == null) {
+                continue;
+            }
+            Vec3i c = incident.controller();
+            BlockPos pos = new BlockPos(c.x(), c.y(), c.z());
+            switch (incident.type()) {
+                case LEAK -> {
+                    if (tick % 80 == 0) {
+                        level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                                c.x() + 0.5, c.y() + 1.0, c.z() + 0.5, 30, 0.6, 0.6, 0.6, 0.05);
+                        level.playSound(null, pos, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                                net.minecraft.sounds.SoundSource.BLOCKS, 1.0F, 0.6F);
+                        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                                new net.minecraft.world.phys.AABB(pos).inflate(3.0))) {
+                            e.hurt(level.damageSources().generic(), 2.0F);   // vapeur brûlante
+                        }
+                    }
+                }
+                case MELTDOWN -> {
+                    level.explode(null, c.x() + 0.5, c.y() + 0.5, c.z() + 0.5, 6.0F,
+                            net.minecraft.world.level.Level.ExplosionInteraction.BLOCK);
+                    for (var player : level.players()) {
+                        if (player.blockPosition().closerThan(pos, 128)) {
+                            player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                                    "message.createnuclear.meltdown", c.x(), c.y(), c.z()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     /** Fait vivre les structures assemblées. Les circuits (tuyaux) donnent le refroidissement ; la centrale ne tourne que si toutes ses structures sont chargées. */
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -161,6 +197,7 @@ public final class StructurePersistence {
                 ServerStructures.runtime().step(dimension, view, SIM_PERIOD_TICKS / 20.0);
             }
         }
+        applyIncidents(server, tick);
         if (tick % SAVE_PERIOD_TICKS == 0) {
             data(server).snapshot();
         }

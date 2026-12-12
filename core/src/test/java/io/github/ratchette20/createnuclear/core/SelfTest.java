@@ -50,6 +50,7 @@ public final class SelfTest {
         safetyAndSave();
         pipes();
         pumps();
+        incidents();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -142,7 +143,7 @@ public final class SelfTest {
                 "sans refroidissement, la cuve en cuivre cède avant celle en acier (" + copperFails + " s / " + steelFails + " s)");
 
         // Consommation de combustible : équilibrée (ni trop vite, ni infinie).
-        check(ReactorSimulator.fullPowerLifetimeS(1.0) == 3600.0, "enrichissement 1 : 1 h à pleine puissance");
+        check(ReactorSimulator.fullPowerLifetimeS(1.0) == 7200.0, "enrichissement 1 : 2 h à pleine puissance");
         check(ReactorSimulator.fullPowerLifetimeS(0.2) < ReactorSimulator.fullPowerLifetimeS(1.0),
                 "moins enrichi : dure moins longtemps");
         ReactorSimulator idle = new ReactorSimulator(steel, 8, 10);
@@ -632,6 +633,68 @@ public final class SelfTest {
         sim.setRods(id, 0.0);
         plantRun(sim, 3600);
         return sim.read(id).temperatureC();   // chaleur réellement transmise au circuit
+    }
+
+
+    private static void incidents() {
+        // Cuve en cuivre (60 bar) chargée en combustible très enrichi, sans pressuriseur : le cœur monte vers ~290 °C,
+        // soit ~70 bar de vapeur saturante -> défaut puis fusion.
+        Grid w = vessel5(m("copper"));
+        for (int x = 1; x <= 3; x++) {
+            w.set(x, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        }
+        StructureManager mgr = new StructureManager();
+        mgr.assemble("minecraft:overworld", w, CTRL);
+        PlantRuntime rt = new PlantRuntime(mgr);
+        boolean melted = false;
+        double firstFault = -1;
+        for (int t = 0; t < 1800 && !melted; t++) {
+            rt.step("minecraft:overworld", w, 1.0);
+            for (var i : rt.drainIncidents()) {
+                melted |= i.type() == PlantRuntime.IncidentType.MELTDOWN;
+            }
+            if (firstFault < 0 && mgr.telemetry("minecraft:overworld", CTRL).map(x -> x.status() != ReactorSimulator.Status.NORMAL).orElse(false)) {
+                firstFault = t;
+            }
+        }
+        System.out.println("  cuve en cuivre + combustible très enrichi : défaut à " + firstFault + " s, fusion=" + melted);
+        check(melted && !mgr.isAssembled("minecraft:overworld", CTRL), "cuve trop faible pour son combustible : fusion, structure détruite");
+        check(ReactorSimulator.equilibriumTemperatureC(0.2) < 150 && ReactorSimulator.equilibriumTemperatureC(1.0) > 250,
+                "le combustible naturel reste tiède, le très enrichi chauffe fort");
+
+        // La même cuve en acier supporte le même combustible.
+        Grid ok = vessel5(m("steel"));
+        for (int x = 1; x <= 3; x++) {
+            ok.set(x, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        }
+        StructureManager mgr2 = new StructureManager();
+        mgr2.assemble("minecraft:overworld", ok, CTRL);
+        PlantRuntime rt2 = new PlantRuntime(mgr2);
+        boolean any = false;
+        for (int t = 0; t < 1800; t++) {
+            rt2.step("minecraft:overworld", ok, 1.0);
+            any |= !rt2.drainIncidents().isEmpty();
+        }
+        check(!any && mgr2.isAssembled("minecraft:overworld", CTRL), "cuve en acier : aucun incident");
+
+        // Fuite : un pressuriseur en béton (40 bar) ne tient pas la consigne par défaut (60 bar).
+        Grid leak = twoStructures(Cell.pipe(m("steel")));
+        for (int y = 0; y <= 3; y++) {
+            for (int z = 1; z <= 3; z++) {
+                for (int x = 8; x <= 10; x++) {
+                    if (leak.cells.get(new Vec3i(x, y, z)) != null && leak.cells.get(new Vec3i(x, y, z)).type() == Cell.Type.WALL) {
+                        leak.set(x, y, z, Cell.wall(m("concrete")));
+                    }
+                }
+            }
+        }
+        StructureManager mgr3 = new StructureManager();
+        mgr3.assemble("minecraft:overworld", leak, CTRL);
+        mgr3.assemble("minecraft:overworld", leak, new Vec3i(9, 0, 2));
+        PlantRuntime rt3 = new PlantRuntime(mgr3);
+        rt3.step("minecraft:overworld", leak, 1.0);
+        check(rt3.drainIncidents().stream().anyMatch(i -> i.type() == PlantRuntime.IncidentType.LEAK),
+                "pressuriseur en béton : le circuit cède, fuite signalée");
     }
 
     private static void pumps() {
