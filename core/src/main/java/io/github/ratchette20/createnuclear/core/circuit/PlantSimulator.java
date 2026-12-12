@@ -109,6 +109,52 @@ public final class PlantSimulator {
         states[circuitIndex(nodeId, side)].flow = Math.max(0, Math.min(1, flow));
     }
 
+    /** Arrêt d'urgence automatique : les barres s'insèrent si le circuit dépasse cette part de ses limites. */
+    public static final double SCRAM_MARGIN = 0.9;
+
+    private final java.util.Set<String> autoScram = new java.util.HashSet<>();
+
+    public void setAutoScram(String reactorId, boolean enabled) {
+        requireKind(reactorId, StructureKind.REACTOR_VESSEL);
+        if (enabled) {
+            autoScram.add(reactorId);
+        } else {
+            autoScram.remove(reactorId);
+        }
+    }
+
+    /** True si les barres de cette cuve ont été insérées par la sécurité. */
+    public boolean scrammed(String reactorId) {
+        return scrammed.contains(reactorId);
+    }
+
+    private final java.util.Set<String> scrammed = new java.util.HashSet<>();
+
+    /** État dynamique d'un circuit, pour la sauvegarde. */
+    public record CircuitSave(double temperatureC, double fluidMb, boolean leaking, double flow) {}
+
+    public java.util.List<CircuitSave> saveCircuits() {
+        java.util.List<CircuitSave> out = new java.util.ArrayList<>();
+        for (State s : states) {
+            out.add(new CircuitSave(s.temperatureC, s.fluidMb, s.leaking, s.flow));
+        }
+        return out;
+    }
+
+    /** Recharge l'état des circuits (même topologie, donc même ordre) ; refuse un nombre de circuits différent. */
+    public void restoreCircuits(java.util.List<CircuitSave> saved) {
+        if (saved.size() != states.length) {
+            throw new IllegalArgumentException("topologie différente : " + saved.size() + " circuits au lieu de " + states.length);
+        }
+        for (int i = 0; i < states.length; i++) {
+            CircuitSave c = saved.get(i);
+            states[i].temperatureC = Math.max(AMBIENT_C, c.temperatureC());
+            states[i].fluidMb = Math.max(0, Math.min(states[i].initialMb, c.fluidMb()));
+            states[i].leaking = c.leaking();
+            states[i].flow = Math.max(0, Math.min(1, c.flow()));
+        }
+    }
+
     public Reading read(String nodeId, int side) {
         int i = circuitIndex(nodeId, side);
         State s = states[i];
@@ -131,6 +177,15 @@ public final class PlantSimulator {
     public void step(double dt) {
         for (State s : states) {
             s.heatInKw = 0;
+        }
+        // 0. Sécurité : insertion automatique des barres près des limites du circuit.
+        for (String id : autoScram) {
+            State st = states[circuitIndex(id, 0)];
+            Circuit c = circuits.get(circuitIndex(id, 0));
+            if (st.pressureBar > SCRAM_MARGIN * c.maxPressureBar() || st.temperatureC > SCRAM_MARGIN * c.maxTemperatureC()) {
+                rods.put(id, 1.0);
+                scrammed.add(id);
+            }
         }
         // 1. Cuves : elles voient la température et le débit effectif de leur circuit.
         for (Map.Entry<String, ReactorSimulator> e : reactors.entrySet()) {

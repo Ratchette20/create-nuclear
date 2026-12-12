@@ -125,6 +125,20 @@ public final class ReactorSimulator {
         return Math.max(1.0, Math.pow(temperatureC / 100.0, 4));
     }
 
+    /** État dynamique sauvegardable (le cœur lui-même est redétecté depuis le monde). */
+    public record State(double power, double temperatureC, double decayPower, double burnup) {}
+
+    public State state() {
+        return new State(power, temperatureC, decayPower, burnup);
+    }
+
+    public void restore(State s) {
+        this.power = clamp(s.power(), MIN_POWER, MAX_POWER);
+        this.temperatureC = Math.max(AMBIENT_C, s.temperatureC());
+        this.decayPower = Math.max(0, s.decayPower());
+        this.burnup = clamp(s.burnup(), 0, 1);
+    }
+
     /** Fraction de combustible consommée (0 à 1). */
     public double burnup() {
         return burnup;

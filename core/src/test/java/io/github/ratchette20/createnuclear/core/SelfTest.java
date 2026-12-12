@@ -44,6 +44,7 @@ public final class SelfTest {
         circuits();
         turbines();
         fuelTiers();
+        safetyAndSave();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -510,6 +511,44 @@ public final class SelfTest {
             check(ratio >= 0.9 && ratio <= 2.0, "enrichir " + t + " -> " + up + " reste équilibré (" + ratio + ")");
         }
         check(FuelTier.HIGH.next().isEmpty() && FuelTier.HIGH.inputsForNextTier() == 0, "pas de niveau au-delà du dernier");
+    }
+
+
+    private static void safetyAndSave() {
+        StructureStats steel = StructureStats.of(m("steel"));
+        // Sans sécurité, une consigne proche de la limite du tuyau laisse la cuve monter ; avec, les barres tombent.
+        CircuitGraph g = pwr(m("copper"));   // tuyaux en cuivre : 60 bar max
+        PlantSimulator guarded = new PlantSimulator(g);
+        guarded.setSetpoint("P", 58);        // au-delà de 90 % de 60 bar
+        guarded.addReactor("R", new ReactorSimulator(steel, 8, 10));
+        guarded.setRods("R", 0.0);
+        guarded.setAutoScram("R", true);
+        plantRun(guarded, 10);
+        check(guarded.scrammed("R"), "pression proche de la limite : arrêt d'urgence automatique");
+        check(!new PlantSimulator(pwr(m("steel"))).scrammed("R"), "pas d'arrêt sans raison");
+        check(throwsIllegalArgument(() -> guarded.setAutoScram("P", true)), "la sécurité ne s'applique qu'à une cuve");
+
+        // Sauvegarde / chargement : on repart d'où on s'était arrêté.
+        PlantSimulator a = new PlantSimulator(pwr(m("steel")));
+        ReactorSimulator ra = new ReactorSimulator(steel, 8, 10);
+        a.addReactor("R", ra);
+        a.setRods("R", 0.0);
+        plantRun(a, 1800);
+        var saveC = a.saveCircuits();
+        var saveR = ra.state();
+        PlantSimulator b = new PlantSimulator(pwr(m("steel")));
+        ReactorSimulator rb = new ReactorSimulator(steel, 8, 10);
+        b.addReactor("R", rb);
+        b.setRods("R", 0.0);
+        b.restoreCircuits(saveC);
+        rb.restore(saveR);
+        check(b.read("R").temperatureC() == a.read("R").temperatureC() && rb.burnup() == ra.burnup()
+                        && rb.temperatureC() == ra.temperatureC(),
+                "état restauré à l'identique (circuits et cuve)");
+        a.step(0.5);
+        b.step(0.5);
+        check(a.read("R").temperatureC() == b.read("R").temperatureC(), "la simulation reprend de façon identique");
+        check(throwsIllegalArgument(() -> b.restoreCircuits(java.util.List.of())), "topologie différente refusée");
     }
 
     private static void turbines() {
