@@ -7,6 +7,7 @@ import io.github.ratchette20.createnuclear.core.multiblock.MultiblockDetector;
 import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
 import io.github.ratchette20.createnuclear.core.multiblock.WorldView;
 import io.github.ratchette20.createnuclear.core.network.AssemblyOutcome;
+import io.github.ratchette20.createnuclear.core.network.PlantRuntime;
 import io.github.ratchette20.createnuclear.core.network.Reading;
 import io.github.ratchette20.createnuclear.core.network.Relay;
 import io.github.ratchette20.createnuclear.core.network.StructureBinding;
@@ -573,6 +574,28 @@ public final class SelfTest {
             touching.cells.remove(new Vec3i(x, 2, 2));
         }
         check(PlantBuilder.build(touching, detectAll(touching)).graph().circuits().size() == 2, "sans tuyau : séparés");
+
+        // Au niveau du registre : la centrale tourne seule et les pupitres voient les mesures du circuit.
+        StructureManager mgr = new StructureManager();
+        mgr.assemble("minecraft:overworld", w, CTRL);
+        mgr.assemble("minecraft:overworld", w, new Vec3i(9, 0, 2));
+        PlantRuntime runtime = new PlantRuntime(mgr);
+        for (int i = 0; i < 3600; i++) {
+            runtime.step("minecraft:overworld", w, 1.0);
+        }
+        var tp = mgr.telemetry("minecraft:overworld", new Vec3i(9, 0, 2)).orElseThrow();
+        var tr = mgr.telemetry("minecraft:overworld", CTRL).orElseThrow();
+        check(tp.pressureBar() >= PlantSimulator.DEFAULT_SETPOINT_BAR && tr.pressureBar() == tp.pressureBar(),
+                "cuve et pressuriseur affichent la même pression de circuit (" + tr.pressureBar() + " bar)");
+        check(tp.fluid() != null && tp.fluidMb() > 0, "le circuit remplit le fluide du pressuriseur (" + tp.fluidMb() + " mB)");
+        check(tr.powerMw() >= 0 && tr.status() == ReactorSimulator.Status.NORMAL, "la cuve tourne normalement dans la centrale");
+        // On coupe le tuyau : le runtime reconstruit, les deux circuits se séparent (pression de la cuve seule).
+        w.cells.remove(new Vec3i(6, 2, 2));
+        for (int i = 0; i < 5; i++) {
+            runtime.step("minecraft:overworld", w, 1.0);
+        }
+        check(runtime.simulator("minecraft:overworld").circuits().size() == 2, "tuyau coupé : la centrale est reconstruite en 2 circuits");
+        w.set(6, 2, 2, Cell.pipe(m("steel")));
 
         // Le circuit construit tourne dans le simulateur.
         PlantSimulator sim = new PlantSimulator(plant.graph());

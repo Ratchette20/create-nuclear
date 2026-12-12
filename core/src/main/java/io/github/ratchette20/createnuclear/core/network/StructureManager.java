@@ -30,6 +30,10 @@ public final class StructureManager {
         ReactorSimulator.Status status = ReactorSimulator.Status.NORMAL;
         String fluid;
         int fluidMb;
+        /** Mesures venues du circuit (pression, température, puissance d'arbre) ; null tant qu'aucun circuit ne les fournit. */
+        Double circuitTemperatureC;
+        Double circuitPressureBar;
+        Double circuitPowerMw;
 
         Assembled(DetectionResult.Valid detection) {
             this.detection = detection;
@@ -139,18 +143,74 @@ public final class StructureManager {
         }
     }
 
+    /** Structures assemblées d'une dimension, avec leur détection (pour construire les circuits). */
+    public java.util.List<io.github.ratchette20.createnuclear.core.circuit.PlantBuilder.Structure> structures(String dimension) {
+        java.util.List<io.github.ratchette20.createnuclear.core.circuit.PlantBuilder.Structure> out = new java.util.ArrayList<>();
+        for (Map.Entry<Key, Assembled> e : structures.entrySet()) {
+            if (e.getKey().dimension().equals(dimension)) {
+                out.add(new io.github.ratchette20.createnuclear.core.circuit.PlantBuilder.Structure(
+                        new StructureBinding(dimension, e.getKey().controller(), e.getValue().detection.kind()),
+                        e.getValue().detection));
+            }
+        }
+        return out;
+    }
+
+    /** Dimensions qui contiennent au moins une structure assemblée. */
+    public java.util.Set<String> dimensions() {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        for (Key k : structures.keySet()) {
+            out.add(k.dimension());
+        }
+        return out;
+    }
+
+    /** Le simulateur de la cuve d'une structure assemblée (vide hors cuve). */
+    public Optional<ReactorSimulator> simulator(String dimension, Vec3i controller) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        return a == null ? Optional.empty() : Optional.ofNullable(a.simulator);
+    }
+
+    public void setReactorStatus(String dimension, Vec3i controller, ReactorSimulator.Status status) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        if (a != null) {
+            a.status = status;
+        }
+    }
+
+    /** Mesures du circuit auquel appartient la structure : elles remplacent celles qu'elle calculait seule. */
+    public void setCircuitReading(String dimension, Vec3i controller, double temperatureC, double pressureBar,
+                                  double powerMw, int fluidMb) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        if (a != null) {
+            a.circuitTemperatureC = temperatureC;
+            a.circuitPressureBar = pressureBar;
+            a.circuitPowerMw = powerMw;
+            a.fluidMb = fluidMb;
+            if (a.fluid == null) {
+                a.fluid = "water";
+            }
+        }
+    }
+
     public Optional<Telemetry> telemetry(String dimension, Vec3i controller) {
         Assembled a = structures.get(new Key(dimension, controller));
         if (a == null) {
             return Optional.empty();
         }
         DetectionResult.Valid d = a.detection;
-        if (a.simulator == null) {
-            return Optional.of(new Telemetry(d.kind(), ReactorSimulator.AMBIENT_C, 1.0, 0.0,
-                    ReactorSimulator.Status.NORMAL, a.fluid, a.fluidMb, d.interiorVolume()));
+        double temperature = a.circuitTemperatureC != null ? a.circuitTemperatureC
+                : a.simulator != null ? a.simulator.temperatureC() : ReactorSimulator.AMBIENT_C;
+        double pressure = a.circuitPressureBar != null ? a.circuitPressureBar
+                : a.simulator != null ? a.simulator.pressureBar() : 1.0;
+        double power = a.simulator != null ? a.simulator.thermalPowerMw()
+                : a.circuitPowerMw != null ? a.circuitPowerMw : 0.0;
+        // La cuve garde sa propre température de cœur ; les autres structures prennent celle du circuit.
+        if (a.simulator != null) {
+            temperature = a.simulator.temperatureC();
         }
-        return Optional.of(new Telemetry(d.kind(), a.simulator.temperatureC(), a.simulator.pressureBar(),
-                a.simulator.thermalPowerMw(), a.status, a.fluid, a.fluidMb, d.interiorVolume()));
+        return Optional.of(new Telemetry(d.kind(), temperature, pressure, power, a.status, a.fluid, a.fluidMb,
+                d.interiorVolume()));
     }
 
     /** Ce qu'un pupitre affiche pour le relais qu'on y a placé. */
