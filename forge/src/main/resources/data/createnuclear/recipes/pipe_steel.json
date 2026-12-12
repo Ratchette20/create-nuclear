@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "createnuclear:steel_ingot"
+    }
+  },
+  "result": {
+    "item": "createnuclear:pipe_steel",
+    "count": 3
+  }
+}

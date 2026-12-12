@@ -544,6 +544,10 @@ public final class SelfTest {
 
     private static void pipes() {
         Grid w = twoStructures(Cell.pipe(m("steel")));
+        Grid blocked = vessel5(m("steel"));
+        blocked.set(2, 2, 2, Cell.pipe(m("steel")));
+        check(problemOf(MultiblockDetector.detect(blocked, CTRL)) == DetectionResult.Problem.INTERIOR_BLOCKED,
+                "un tuyau à l'intérieur d'une structure la bloque");
         var scan = PipeScanner.scan(w, new Vec3i(4, 2, 2));
         check(scan.ports().equals(java.util.Set.of(new Vec3i(8, 2, 2))) && scan.pipes() == 3 && !scan.open(),
                 "le tuyau relie le port de la cuve à celui du pressuriseur (" + scan + ")");
@@ -596,6 +600,16 @@ public final class SelfTest {
         }
         check(runtime.simulator("minecraft:overworld").circuits().size() == 2, "tuyau coupé : la centrale est reconstruite en 2 circuits");
         w.set(6, 2, 2, Cell.pipe(m("steel")));
+        // Recharger du combustible dans la cuve la reconstruit : la centrale doit suivre le nouveau simulateur.
+        w.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        mgr.revalidate("minecraft:overworld", w, CTRL);
+        double before = mgr.simulator("minecraft:overworld", CTRL).orElseThrow().temperatureC();
+        for (int i = 0; i < 600; i++) {
+            runtime.step("minecraft:overworld", w, 1.0);
+        }
+        check(mgr.simulator("minecraft:overworld", CTRL).orElseThrow().temperatureC() > before,
+                "la cuve rechargée est bien simulée par la centrale reconstruite");
+        w.cells.remove(new Vec3i(2, 2, 2));
 
         // Le circuit construit tourne dans le simulateur.
         PlantSimulator sim = new PlantSimulator(plant.graph());

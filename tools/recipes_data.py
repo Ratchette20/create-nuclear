@@ -60,6 +60,10 @@ def recipes():
     r["industrial_frame"] = shaped("industrial_frame", ["ISI", "S S", "ISI"],
                                    {"I": "create:iron_sheet", "S": "steel_ingot"}, 2)
     r["brass_bracket"] = shaped("brass_bracket", ["BB", "B "], {"B": "create:brass_sheet"}, 4)
+    for mat, src in (("copper", "create:copper_sheet"), ("brass", "create:brass_sheet"),
+                     ("steel", "steel_ingot"), ("lead", "lead_ingot")):
+        r[f"pipe_{mat}"] = shaped(f"pipe_{mat}", ["SSS"], {"S": src}, 3)
+    r["vent_pipe"] = shapeless("vent_pipe", ["pipe_steel", "minecraft:iron_bars"])
     r["fluid_port"] = shapeless("fluid_port", ["steel_casing", "create:fluid_pipe"])
 
     # --- Contrôleurs : une coque d'acier, de l'électronique, et la pièce qui dit la structure -----

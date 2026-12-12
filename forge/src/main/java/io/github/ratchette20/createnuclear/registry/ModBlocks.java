@@ -51,6 +51,7 @@ public final class ModBlocks {
         return switch (entry.kind()) {
             // Un pupitre n'est pas un cube plein : il ne doit pas masquer les faces de ses voisins.
             case "console" -> new ConsoleBlock(props.noOcclusion());
+            case "pipe" -> new io.github.ratchette20.createnuclear.block.NuclearPipeBlock(props.noOcclusion());
             case "fuel_channel" -> new FuelChannelBlock(props);
             case "control_rod" -> new ControlRodBlock(props);
             default -> new Block(props);

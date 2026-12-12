@@ -127,7 +127,7 @@ public final class StructurePersistence {
         data(event.getServer()).snapshot();
     }
 
-    /** Fait vivre les structures assemblées. Refroidissement provisoire : débit nominal, eau à 20 °C. */
+    /** Fait vivre les structures assemblées. Les circuits (tuyaux) donnent le refroidissement ; la centrale ne tourne que si toutes ses structures sont chargées. */
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;
@@ -138,14 +138,27 @@ public final class StructurePersistence {
             return;
         }
         var manager = ServerStructures.get();
-        for (StructureBinding b : manager.bindings()) {
-            ServerLevel level = level(server, b.dimension());
-            Vec3i c = b.controller();
-            if (level == null || !level.isLoaded(new BlockPos(c.x(), c.y(), c.z()))) {
-                continue;   // chunk déchargé : la simulation attend
+        // Chunks chargés uniquement : une structure dont le contrôleur est déchargé attend (et reste figée).
+        for (String dimension : manager.dimensions()) {
+            ServerLevel level = level(server, dimension);
+            if (level == null) {
+                continue;
             }
-            if (manager.revalidate(b.dimension(), new McWorldView(level), c)) {
-                manager.tick(b.dimension(), c, 1.0, ReactorSimulator.AMBIENT_C, SIM_PERIOD_TICKS / 20.0);
+            var view = new McWorldView(level);
+            boolean allLoaded = true;
+            for (StructureBinding b : manager.bindings()) {
+                Vec3i c = b.controller();
+                if (!b.dimension().equals(dimension)) {
+                    continue;
+                }
+                if (!level.isLoaded(new BlockPos(c.x(), c.y(), c.z()))) {
+                    allLoaded = false;
+                } else {
+                    manager.revalidate(dimension, view, c);   // une structure cassée est retirée
+                }
+            }
+            if (allLoaded) {
+                ServerStructures.runtime().step(dimension, view, SIM_PERIOD_TICKS / 20.0);
             }
         }
         if (tick % SAVE_PERIOD_TICKS == 0) {

@@ -594,6 +594,37 @@ def item_fuel_assembly(tier):
 
 
 
+# ----------------------------------------------------------------- tuyaux ---
+PIPE_PALETTES = {"copper": (COPPER, COPPER_LT, COPPER_DK), "brass": (BRASS, BRASS_LT, BRASS_DK),
+                 "steel": ((66, 68, 74), IRON_LT, IRON_DK), "lead": (LEAD, LEAD_LT, LEAD_DK)}
+
+
+def pipe_tex(material, seed):
+    """Tuyau : tôle du matériau avec un collier de laiton au milieu (visible sur les bras et le noyau)."""
+    base, light, dark = PIPE_PALETTES[material]
+    t = Tex(seed)
+    t.plate(base, light, dark, amp=0.05)
+    t.rect(0, 6, 15, 9, shade(dark, 0.9))
+    t.rect(0, 6, 15, 6, BRASS_LT); t.rect(0, 7, 15, 8, BRASS); t.rect(0, 9, 15, 9, BRASS_DK)
+    for x in (2, 6, 10, 13):
+        t.px(x, 7, BRASS_LT); t.px(x, 8, BRASS_DK)
+    return t
+
+
+def pipe_models(name):
+    """Noyau 6x6x6, bras vers le nord, forme droite pour l'objet. Texture : block/<name>."""
+    tex = {"pipe": f"{MOD}:block/{name}", "particle": f"{MOD}:block/{name}"}
+
+    def box(frm, to):
+        faces = {d: {"texture": "#pipe"} for d in ("north", "south", "east", "west", "up", "down")}
+        return {"from": frm, "to": to, "faces": faces}
+    return (
+        {"parent": "minecraft:block/block", "textures": tex, "elements": [box([5, 5, 5], [11, 11, 11])]},
+        {"parent": "minecraft:block/block", "textures": tex, "elements": [box([5, 5, 0], [11, 11, 5])]},
+        {"parent": "minecraft:block/block", "textures": tex, "elements": [box([5, 5, 0], [11, 11, 16])]},
+    )
+
+
 # ------------------------------------------------------------- ressources ---
 STONE = (126, 126, 122)
 DEEPSLATE = (68, 68, 74)
@@ -873,6 +904,12 @@ def main():
             ("deepslate_lead_ore", DEEPSLATE, LEAD_FLECKS, 203, "Minerai de plomb des abîmes", "Deepslate Lead Ore")):
         ore_tex(base, flecks, seed).save(oname)
         blocks.append((oname, "all", 3.0, nfr, nen))
+    for i, (pm, nfr, nen) in enumerate((("copper", "cuivre", "Copper"), ("brass", "laiton", "Brass"),
+                                         ("steel", "acier", "Steel"), ("lead", "plomb", "Lead"))):
+        pipe_tex(pm, 300 + i).save(f"pipe_{pm}")
+        blocks.append((f"pipe_{pm}", "pipe", 3.0, f"Tuyau en {nfr}", f"{nen} Pipe"))
+    pipe_tex("steel", 310).save("vent_pipe")
+    blocks.append(("vent_pipe", "pipe", 3.0, "Tuyau d'évacuation", "Vent Pipe"))
     graphite_moderator().save("graphite_moderator")
     blocks.append(("graphite_moderator", "all", 3.0, "Modérateur en graphite", "Graphite Moderator"))
     neutron_reflector().save("neutron_reflector")
@@ -901,6 +938,18 @@ def main():
             write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
                 f"tier={tier}": {"model": f"{MOD}:block/fuel_channel_{label}"} for tier, label in TIER_LABEL.items()}})
             item_parent = f"{MOD}:block/fuel_channel_empty"
+        elif model == "pipe":
+            core, arm, straight = pipe_models(name)
+            write_json(f"{ASSETS}/models/block/{name}_core.json", core)
+            write_json(f"{ASSETS}/models/block/{name}_arm.json", arm)
+            write_json(f"{ASSETS}/models/block/{name}_inventory.json", straight)
+            arm_model = f"{MOD}:block/{name}_arm"
+            rotations = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270},
+                         "up": {"x": 270}, "down": {"x": 90}}
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"multipart": [
+                {"apply": {"model": f"{MOD}:block/{name}_core"}}] + [
+                {"when": {d: "true"}, "apply": {"model": arm_model, **rot}} for d, rot in rotations.items()]})
+            item_parent = f"{MOD}:block/{name}_inventory"
         elif model == "control_rod":
             for level in range(5):
                 write_json(f"{ASSETS}/models/block/control_rod_{level}.json",

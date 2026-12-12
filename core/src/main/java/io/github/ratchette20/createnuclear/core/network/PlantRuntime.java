@@ -44,7 +44,12 @@ public final class PlantRuntime {
             return;
         }
         PlantBuilder.Plant plant = PlantBuilder.build(world, structures);
-        String signature = signature(plant.graph());
+        StringBuilder sig = new StringBuilder(signature(plant.graph()));
+        for (PlantBuilder.Structure s : structures) {   // une cuve reconstruite (combustible changé) a un nouveau simulateur
+            manager.simulator(dimension, s.binding().controller())
+                    .ifPresent(sim -> sig.append('@').append(System.identityHashCode(sim)));
+        }
+        String signature = sig.toString();
         Running r = running.get(dimension);
         if (r == null || !r.signature.equals(signature)) {
             PlantSimulator sim = new PlantSimulator(plant.graph());

@@ -41,6 +41,11 @@ public final class BlockCatalog {
             new Entry("deepslate_uranium_ore", 3.0F, null, "cube"),
             new Entry("lead_ore", 3.0F, null, "cube"),
             new Entry("deepslate_lead_ore", 3.0F, null, "cube"),
+            new Entry("pipe_copper", 3.0F, null, "pipe"),
+            new Entry("pipe_brass", 3.0F, null, "pipe"),
+            new Entry("pipe_steel", 3.0F, null, "pipe"),
+            new Entry("pipe_lead", 3.0F, null, "pipe"),
+            new Entry("vent_pipe", 3.0F, null, "pipe"),
             new Entry("graphite_moderator", 3.0F, null, "cube"),
             new Entry("neutron_reflector", 4.0F, null, "cube")
     );

@@ -134,15 +134,15 @@ longtemps. Tout se règle avec `BASE_LIFETIME_S` et `BURNUP_PENALTY` dans `React
 
 ## Feuille de route (reste à faire)
 
-Fait (cœur de simulation testé) : circuits, échangeurs, turbine, alternateur, arrêt d'urgence, sauvegarde d'état,
-niveaux de combustible. Fait (Forge, non compilé) : persistance, pupitres, relais dupliquable, ressources et recettes.
+Fait (cœur testé) : circuits, échangeurs, turbine, alternateur, arrêt d'urgence, sauvegarde, niveaux de combustible,
+détection des tuyaux, centrale en marche. Fait (Forge, non compilé) : persistance, pupitres, relais dupliquable, ressources,
+recettes, tuyaux.
 
-1. **Brancher les circuits aux blocs** : tuyaux (blocs), pompes, vannes ; relier `PlantSimulator` aux structures
-   assemblées (aujourd'hui la cuve est refroidie par un débit provisoire).
+1. **Pompes et vannes** (blocs, énergie cinétique Create, commande Redstone) ; débit réel dans les circuits.
 2. **Turbine et alternateur en jeu** : arbre cinétique Create, sortie d'énergie.
 3. **Centrifugeuse d'enrichissement** (remplace le placeholder de craft), combustible usé, eau lourde.
 4. **Vrai mécanisme des barres de contrôle** (levier, signal Redstone) ; effets des incidents (fuite, explosion).
-5. **Ponder** : scènes pour la turbine, les circuits (BWR, deux circuits), l'enrichissement ; JEI.
+5. **Ponder** : scènes pour la turbine, les tuyaux, les circuits (BWR, deux circuits), l'enrichissement ; JEI.
 6. **Compilation et test en jeu du module Forge** (jamais compilé) ; équilibrage ; portage 1.19.2.
 
 ## Circuits et turbine (cœur de simulation)
@@ -186,3 +186,15 @@ sauvegarde de l'état des circuits : prêts dans le cœur de simulation.
 Les pupitres portent un relais : clic droit avec un relais encodé pour l'insérer, main vide pour lire les mesures
 (température, pression, puissance, état, fluide) de la structure liée, accroupi main vide pour le reprendre ; il retombe
 si le pupitre est cassé. Affichage provisoire en messages de chat (un écran en relief viendra plus tard). Non compilé.
+
+## Tuyaux et centrale en jeu
+
+Cinq blocs de tuyau (cuivre, laiton, acier, plomb, et le tuyau d'évacuation à l'air libre) : noyau + bras qui se raccordent
+aux tuyaux et aux ports de fluide voisins. Chaque seconde (chunks chargés), `PlantRuntime` suit les tuyaux depuis les ports
+des structures assemblées, construit les circuits (le tuyau le plus faible fixe la pression/température max ; un tuyau
+d'évacuation ouvre le circuit), fait avancer la centrale et renvoie pression, température, puissance d'arbre et fluide aux
+pupitres. Un tuyau cassé ou ajouté reconstruit la centrale (les circuits repartent à froid, la cuve garde son état).
+Côtés d'un échangeur (générateur de vapeur, condenseur) : ports de la moitié basse = côté chaud (primaire/vapeur), moitié
+haute = côté froid (secondaire/refroidissement). Arrêt d'urgence automatique des cuves activé ; vanne de turbine
+grande ouverte (provisoire). Pas encore : pompes (débit 1 en permanence), commande des vannes, alternateur physique.
+Cœur de simulation testé ; blocs et branchement Forge non compilés.

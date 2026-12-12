@@ -26,6 +26,11 @@
     "createnuclear:deepslate_uranium_ore",
     "createnuclear:lead_ore",
     "createnuclear:deepslate_lead_ore",
+    "createnuclear:pipe_copper",
+    "createnuclear:pipe_brass",
+    "createnuclear:pipe_steel",
+    "createnuclear:pipe_lead",
+    "createnuclear:vent_pipe",
     "createnuclear:graphite_moderator",
     "createnuclear:neutron_reflector"
   ]

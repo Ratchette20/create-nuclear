@@ -75,7 +75,18 @@ public final class McWorldView implements WorldView {
                     state.getValue(ControlRodBlock.INSERTION) / (double) ControlRodBlock.MAX_INSERTION);
             case "graphite_moderator" -> Cell.internal(InternalKind.MODERATOR);
             case "neutron_reflector" -> Cell.internal(InternalKind.REFLECTOR);
-            default -> Cell.OTHER;
+            default -> pipeCell(name);
         };
+    }
+
+    /** Tuyaux : pipe_<matériau> ; vent_pipe est un tuyau ouvert à l'air libre (acier, la pression n'y compte pas). */
+    private static Cell pipeCell(String name) {
+        if (name.equals("vent_pipe")) {
+            return Cell.vent(MATERIALS.get("steel").orElseThrow());
+        }
+        if (name.startsWith("pipe_")) {
+            return MATERIALS.get(name.substring("pipe_".length())).map(Cell::pipe).orElse(Cell.OTHER);
+        }
+        return Cell.OTHER;
     }
 }
