@@ -138,7 +138,7 @@ Fait (cœur testé) : circuits, échangeurs, turbine, alternateur, arrêt d'urge
 détection des tuyaux, centrale en marche. Fait (Forge, non compilé) : persistance, pupitres, relais dupliquable, ressources,
 recettes, tuyaux.
 
-1. **Pompes et vannes** (blocs, énergie cinétique Create, commande Redstone) ; débit réel dans les circuits.
+1. **Pompes sur énergie cinétique Create** (aujourd'hui : signal Redstone).
 2. **Turbine et alternateur en jeu** : arbre cinétique Create, sortie d'énergie.
 3. **Centrifugeuse d'enrichissement** (remplace le placeholder de craft), combustible usé, eau lourde.
 4. **Vrai mécanisme des barres de contrôle** (levier, signal Redstone) ; effets des incidents (fuite, explosion).
@@ -196,5 +196,7 @@ d'évacuation ouvre le circuit), fait avancer la centrale et renvoie pression, t
 pupitres. Un tuyau cassé ou ajouté reconstruit la centrale (les circuits repartent à froid, la cuve garde son état).
 Côtés d'un échangeur (générateur de vapeur, condenseur) : ports de la moitié basse = côté chaud (primaire/vapeur), moitié
 haute = côté froid (secondaire/refroidissement). Arrêt d'urgence automatique des cuves activé ; vanne de turbine
-grande ouverte (provisoire). Pas encore : pompes (débit 1 en permanence), commande des vannes, alternateur physique.
+grande ouverte (provisoire). Pompes et vannes (blocs pilotés par Redstone) : une pompe alimentée fait circuler le fluide (chacune assure le débit de
+30 cases de circuit ; sans pompe, circulation naturelle à 15 %) ; une vanne alimentée se ferme et coupe le réseau. Pas encore :
+pompes sur énergie cinétique Create, alternateur physique.
 Cœur de simulation testé ; blocs et branchement Forge non compilés.

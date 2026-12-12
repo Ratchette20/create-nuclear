@@ -30,6 +30,8 @@
     "createnuclear:pipe_brass",
     "createnuclear:pipe_steel",
     "createnuclear:pipe_lead",
+    "createnuclear:pump",
+    "createnuclear:valve",
     "createnuclear:vent_pipe",
     "createnuclear:graphite_moderator",
     "createnuclear:neutron_reflector"

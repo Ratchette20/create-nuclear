@@ -60,6 +60,8 @@
   "block.createnuclear.pipe_brass": "Brass Pipe",
   "block.createnuclear.pipe_steel": "Steel Pipe",
   "block.createnuclear.pipe_lead": "Lead Pipe",
+  "block.createnuclear.pump": "Pump",
+  "block.createnuclear.valve": "Valve",
   "block.createnuclear.vent_pipe": "Vent Pipe",
   "block.createnuclear.graphite_moderator": "Graphite Moderator",
   "block.createnuclear.neutron_reflector": "Neutron Reflector",

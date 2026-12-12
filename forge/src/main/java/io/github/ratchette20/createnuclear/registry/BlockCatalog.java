@@ -45,6 +45,8 @@ public final class BlockCatalog {
             new Entry("pipe_brass", 3.0F, null, "pipe"),
             new Entry("pipe_steel", 3.0F, null, "pipe"),
             new Entry("pipe_lead", 3.0F, null, "pipe"),
+            new Entry("pump", 4.0F, null, "machine"),
+            new Entry("valve", 4.0F, null, "machine"),
             new Entry("vent_pipe", 3.0F, null, "pipe"),
             new Entry("graphite_moderator", 3.0F, null, "cube"),
             new Entry("neutron_reflector", 4.0F, null, "cube")

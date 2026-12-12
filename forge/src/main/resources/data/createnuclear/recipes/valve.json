@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "PIP"
+  ],
+  "key": {
+    "W": {
+      "item": "create:cogwheel"
+    },
+    "P": {
+      "item": "createnuclear:pipe_steel"
+    },
+    "I": {
+      "item": "create:iron_sheet"
+    }
+  },
+  "result": {
+    "item": "createnuclear:valve",
+    "count": 1
+  }
+}

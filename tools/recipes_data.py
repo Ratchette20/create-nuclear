@@ -63,6 +63,9 @@ def recipes():
     for mat, src in (("copper", "create:copper_sheet"), ("brass", "create:brass_sheet"),
                      ("steel", "steel_ingot"), ("lead", "lead_ingot")):
         r[f"pipe_{mat}"] = shaped(f"pipe_{mat}", ["SSS"], {"S": src}, 3)
+    r["pump"] = shaped("pump", ["PIP", "ISI", "PIP"],
+                       {"P": "pipe_steel", "I": "create:iron_sheet", "S": "create:shaft"})
+    r["valve"] = shaped("valve", [" W ", "PIP"], {"W": "create:cogwheel", "P": "pipe_steel", "I": "create:iron_sheet"})
     r["vent_pipe"] = shapeless("vent_pipe", ["pipe_steel", "minecraft:iron_bars"])
     r["fluid_port"] = shapeless("fluid_port", ["steel_casing", "create:fluid_pipe"])
 

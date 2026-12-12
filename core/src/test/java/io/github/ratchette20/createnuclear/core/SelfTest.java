@@ -49,6 +49,7 @@ public final class SelfTest {
         fuelTiers();
         safetyAndSave();
         pipes();
+        pumps();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -618,6 +619,42 @@ public final class SelfTest {
         plantRun(sim, 600);
         check(sim.read(PlantBuilder.id(detectAll(w).get(0).binding())).pressureBar() >= PlantSimulator.DEFAULT_SETPOINT_BAR,
                 "le pressuriseur détecté par les tuyaux impose sa pression à la cuve");
+    }
+
+
+    private static double hotAfterAnHour(Grid world) {
+        var structures = detectAll(world);
+        var graph = PlantBuilder.build(world, structures).graph();
+        PlantSimulator sim = new PlantSimulator(graph);
+        String id = PlantBuilder.id(structures.get(0).binding());
+        ReactorSimulator core = new ReactorSimulator(StructureStats.of(m("steel")), 8, 10);
+        sim.addReactor(id, core);
+        sim.setRods(id, 0.0);
+        plantRun(sim, 3600);
+        return sim.read(id).temperatureC();   // chaleur réellement transmise au circuit
+    }
+
+    private static void pumps() {
+        Grid none = twoStructures(Cell.pipe(m("steel")));
+        Grid two = twoStructures(Cell.pipe(m("steel")));
+        two.set(5, 2, 2, Cell.pump(m("steel")));
+        two.set(7, 2, 2, Cell.pump(m("steel")));
+        check(PipeScanner.scan(two, new Vec3i(4, 2, 2)).pumps().size() == 2, "le scanner compte les pompes en marche");
+        var c = PlantBuilder.build(two, detectAll(two)).graph().circuits().get(0);
+        check(c.pumps() == 2, "chaque pompe compte une fois (" + c.pumps() + ")");
+        double without = hotAfterAnHour(none);
+        double with = hotAfterAnHour(two);
+        System.out.println("  cœur après 1 h : sans pompe " + without + " °C, avec 2 pompes " + with + " °C");
+        check(with > without + 20, "les pompes transportent bien plus de chaleur que la circulation naturelle (la cuve se limite d'elle-même)");
+        // Une pompe arrêtée (Forge la voit comme un simple tuyau) ne change rien.
+        check(Math.abs(hotAfterAnHour(twoStructures(Cell.pipe(m("steel")))) - without) < 1e-9, "pompe arrêtée = tuyau");
+        // Commande manuelle : débit nul malgré les pompes.
+        var structures = detectAll(two);
+        PlantSimulator sim = new PlantSimulator(PlantBuilder.build(two, structures).graph());
+        String id = PlantBuilder.id(structures.get(0).binding());
+        sim.setFlow(id, 0, 0.0);
+        sim.step(1.0);
+        check(sim.read(id).temperatureC() >= PlantSimulator.AMBIENT_C, "la commande manuelle prime sur les pompes");
     }
 
     private static void safetyAndSave() {

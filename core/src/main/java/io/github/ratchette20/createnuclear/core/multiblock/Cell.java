@@ -21,6 +21,8 @@ public record Cell(Type type, Material material, StructureKind kind, InternalKin
         INTERNAL,
         /** Tuyau : relie deux ports, a un matériau (limite de pression et de température). */
         PIPE,
+        /** Pompe en marche : un tuyau qui fait circuler le fluide (une pompe arrêtée se comporte comme un tuyau). */
+        PUMP,
         /** Tuyau dont le bout est à l'air libre : le circuit devient ouvert. */
         VENT,
         /** N'importe quel autre bloc : interdit dans une structure. */
@@ -40,6 +42,10 @@ public record Cell(Type type, Material material, StructureKind kind, InternalKin
 
     public static Cell pipe(Material material) {
         return new Cell(Type.PIPE, material, null, null, 0);
+    }
+
+    public static Cell pump(Material material) {
+        return new Cell(Type.PUMP, material, null, null, 0);
     }
 
     public static Cell vent(Material material) {
@@ -62,7 +68,7 @@ public record Cell(Type type, Material material, StructureKind kind, InternalKin
     }
 
     public boolean isPipe() {
-        return type == Type.PIPE || type == Type.VENT;
+        return type == Type.PIPE || type == Type.VENT || type == Type.PUMP;
     }
 
     /** Vrai pour les blocs qui forment la coque : paroi, contrôleur, port. */

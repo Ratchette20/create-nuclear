@@ -611,6 +611,25 @@ def pipe_tex(material, seed):
     return t
 
 
+def machine_tex(light, seed, accent):
+    """Pompe / vanne : tôle d'acier, grande bague de laiton et voyant coloré au centre."""
+    t = Tex(seed)
+    t.plate((66, 68, 74), IRON_LT, IRON_DK, amp=0.05)
+    t.rect(1, 1, 14, 14, shade((66, 68, 74), 0.9))
+    t.rect(2, 2, 13, 3, BRASS); t.rect(2, 12, 13, 13, BRASS_DK)
+    t.rect(2, 2, 3, 13, BRASS); t.rect(12, 2, 13, 13, BRASS_DK)
+    t.rect(5, 5, 10, 10, accent)
+    t.rect(6, 6, 9, 9, light)
+    return t
+
+
+def machine_core(name_tex, lo, hi):
+    box = {"from": [lo] * 3, "to": [hi] * 3,
+           "faces": {d: {"texture": "#pipe"} for d in ("north", "south", "east", "west", "up", "down")}}
+    tex = {"pipe": f"{MOD}:block/{name_tex}", "particle": f"{MOD}:block/{name_tex}"}
+    return {"parent": "minecraft:block/block", "textures": tex, "elements": [box]}
+
+
 def pipe_models(name):
     """Noyau 6x6x6, bras vers le nord, forme droite pour l'objet. Texture : block/<name>."""
     tex = {"pipe": f"{MOD}:block/{name}", "particle": f"{MOD}:block/{name}"}
@@ -908,6 +927,12 @@ def main():
                                          ("steel", "acier", "Steel"), ("lead", "plomb", "Lead"))):
         pipe_tex(pm, 300 + i).save(f"pipe_{pm}")
         blocks.append((f"pipe_{pm}", "pipe", 3.0, f"Tuyau en {nfr}", f"{nen} Pipe"))
+    machine_tex((150, 150, 150), 320, (40, 40, 44)).save("pump_off")
+    machine_tex(URANIUM_LT, 321, URANIUM_DK).save("pump_on")
+    machine_tex(URANIUM_LT, 322, (60, 90, 40)).save("valve_open")
+    machine_tex((240, 90, 70), 323, (120, 30, 24)).save("valve_closed")
+    blocks.append(("pump", "machine", 4.0, "Pompe", "Pump"))
+    blocks.append(("valve", "machine", 4.0, "Vanne", "Valve"))
     pipe_tex("steel", 310).save("vent_pipe")
     blocks.append(("vent_pipe", "pipe", 3.0, "Tuyau d'évacuation", "Vent Pipe"))
     graphite_moderator().save("graphite_moderator")
@@ -938,6 +963,17 @@ def main():
             write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
                 f"tier={tier}": {"model": f"{MOD}:block/fuel_channel_{label}"} for tier, label in TIER_LABEL.items()}})
             item_parent = f"{MOD}:block/fuel_channel_empty"
+        elif model == "machine":
+            off, on, size = ("pump_off", "pump_on", (3, 13)) if name == "pump" else ("valve_open", "valve_closed", (4, 12))
+            write_json(f"{ASSETS}/models/block/{name}_idle.json", machine_core(off, *size))
+            write_json(f"{ASSETS}/models/block/{name}_active.json", machine_core(on, *size))
+            rotations = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270},
+                         "up": {"x": 270}, "down": {"x": 90}}
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"multipart": [
+                {"when": {"powered": "false"}, "apply": {"model": f"{MOD}:block/{name}_idle"}},
+                {"when": {"powered": "true"}, "apply": {"model": f"{MOD}:block/{name}_active"}}] + [
+                {"when": {d: "true"}, "apply": {"model": f"{MOD}:block/pipe_steel_arm", **rot}} for d, rot in rotations.items()]})
+            item_parent = f"{MOD}:block/{name}_idle"
         elif model == "pipe":
             core, arm, straight = pipe_models(name)
             write_json(f"{ASSETS}/models/block/{name}_core.json", core)

@@ -60,6 +60,8 @@
   "block.createnuclear.pipe_brass": "Tuyau en laiton",
   "block.createnuclear.pipe_steel": "Tuyau en acier",
   "block.createnuclear.pipe_lead": "Tuyau en plomb",
+  "block.createnuclear.pump": "Pompe",
+  "block.createnuclear.valve": "Vanne",
   "block.createnuclear.vent_pipe": "Tuyau d'évacuation",
   "block.createnuclear.graphite_moderator": "Modérateur en graphite",
   "block.createnuclear.neutron_reflector": "Réflecteur de neutrons",

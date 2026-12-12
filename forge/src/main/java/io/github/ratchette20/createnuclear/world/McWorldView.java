@@ -3,6 +3,7 @@ package io.github.ratchette20.createnuclear.world;
 import io.github.ratchette20.createnuclear.CreateNuclear;
 import io.github.ratchette20.createnuclear.block.ControlRodBlock;
 import io.github.ratchette20.createnuclear.block.FuelChannelBlock;
+import io.github.ratchette20.createnuclear.block.NuclearMachineBlock;
 import io.github.ratchette20.createnuclear.core.multiblock.Cell;
 import io.github.ratchette20.createnuclear.core.multiblock.InternalKind;
 import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
@@ -75,6 +76,11 @@ public final class McWorldView implements WorldView {
                     state.getValue(ControlRodBlock.INSERTION) / (double) ControlRodBlock.MAX_INSERTION);
             case "graphite_moderator" -> Cell.internal(InternalKind.MODERATOR);
             case "neutron_reflector" -> Cell.internal(InternalKind.REFLECTOR);
+            // Pompe en marche si alimentée (sinon simple tuyau) ; vanne fermée si alimentée (coupe le réseau).
+            case "pump" -> state.getValue(NuclearMachineBlock.POWERED)
+                    ? Cell.pump(MATERIALS.get("steel").orElseThrow()) : Cell.pipe(MATERIALS.get("steel").orElseThrow());
+            case "valve" -> state.getValue(NuclearMachineBlock.POWERED)
+                    ? Cell.OTHER : Cell.pipe(MATERIALS.get("steel").orElseThrow());
             default -> pipeCell(name);
         };
     }

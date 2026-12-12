@@ -40,7 +40,7 @@ public final class CircuitGraph {
     /** Un circuit hydraulique. Les limites sont celles du maillon le plus faible (structures et tuyaux). */
     public record Circuit(int index, Set<String> endpoints, List<Pipe> pipes, boolean closed,
                           double maxPressureBar, double maxTemperatureC,
-                          String weakestPressure, String weakestTemperature, int volume) {
+                          String weakestPressure, String weakestTemperature, int volume, int pumps) {
         public boolean contains(String node, int side) {
             return endpoints.contains(key(node, side));
         }
@@ -48,6 +48,8 @@ public final class CircuitGraph {
 
     private final Map<String, Node> nodes = new LinkedHashMap<>();
     private final List<Pipe> pipes = new ArrayList<>();
+    private final Map<String, Integer> pumpsAt = new HashMap<>();
+    private boolean pumpsModelled;
 
     public CircuitGraph addNode(String id, StructureKind kind, StructureStats stats, int volume) {
         if (nodes.putIfAbsent(id, new Node(id, kind, stats, Math.max(1, volume))) != null) {
@@ -69,6 +71,30 @@ public final class CircuitGraph {
         check(a, side);
         pipes.add(new Pipe(new End(a, side), End.open(), material));
         return this;
+    }
+
+    /**
+     * Active le modèle des pompes : sans pompe, un circuit n'a que sa circulation naturelle (faible). Désactivé,
+     * tous les circuits ont leur débit nominal (graphes écrits à la main, tests).
+     */
+    public CircuitGraph modelPumps() {
+        this.pumpsModelled = true;
+        return this;
+    }
+
+    public boolean pumpsModelled() {
+        return pumpsModelled;
+    }
+
+    /** Ajoute des pompes en marche au circuit qui contient ce côté de structure. */
+    public CircuitGraph addPumps(String node, int side, int count) {
+        check(node, side);
+        pumpsAt.merge(key(node, side), count, Integer::sum);
+        return this;
+    }
+
+    Map<String, Integer> pumpsAt() {
+        return pumpsAt;
     }
 
     public Node node(String id) {
@@ -158,7 +184,11 @@ public final class CircuitGraph {
                     tWeak = "pipe:" + p.material().id();
                 }
             }
-            out.add(new Circuit(out.size(), endpoints, List.copyOf(mine), closed, pMax, tMax, pWeak, tWeak, volume));
+            int pumps = 0;
+            for (String k : members) {
+                pumps += pumpsAt.getOrDefault(k, 0);
+            }
+            out.add(new Circuit(out.size(), endpoints, List.copyOf(mine), closed, pMax, tMax, pWeak, tWeak, volume, pumps));
         }
         return out;
     }

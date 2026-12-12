@@ -33,7 +33,8 @@ public final class PlantBuilder {
     }
 
     public static Plant build(WorldView world, List<Structure> structures) {
-        CircuitGraph graph = new CircuitGraph();
+        CircuitGraph graph = new CircuitGraph().modelPumps();
+        Set<Vec3i> countedPumps = new HashSet<>();
         Map<StructureBinding, String> ids = new HashMap<>();
         record PortRef(String node, int side) {}
         Map<Vec3i, PortRef> portOwner = new HashMap<>();
@@ -53,6 +54,11 @@ public final class PlantBuilder {
             PipeScanner.Scan scan = PipeScanner.scan(world, e.getKey());
             if (scan.pipes() == 0) {
                 continue;   // port non raccordé
+            }
+            for (Vec3i pump : scan.pumps()) {
+                if (countedPumps.add(pump)) {
+                    graph.addPumps(a.node(), a.side(), 1);   // chaque pompe compte une fois, pour le premier port qui la voit
+                }
             }
             if (scan.open()) {
                 graph.vent(a.node(), a.side(), scan.material());

@@ -22,8 +22,9 @@ public final class PipeScanner {
      * @param material le tuyau le plus faible rencontré (pression max) ; null si aucun tuyau (ports collés)
      * @param open     vrai si un tuyau du réseau débouche à l'air libre
      * @param pipes    nombre de blocs de tuyau parcourus
+     * @param pumps    positions des pompes en marche du réseau
      */
-    public record Scan(Set<Vec3i> ports, Material material, boolean open, int pipes) {}
+    public record Scan(Set<Vec3i> ports, Material material, boolean open, int pipes, Set<Vec3i> pumps) {}
 
     private static final int[][] DIRS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
@@ -32,6 +33,7 @@ public final class PipeScanner {
     public static Scan scan(WorldView world, Vec3i start) {
         Set<Vec3i> seen = new HashSet<>();
         Set<Vec3i> ports = new LinkedHashSet<>();
+        Set<Vec3i> pumps = new LinkedHashSet<>();
         Deque<Vec3i> queue = new ArrayDeque<>();
         Material weakest = null;
         boolean open = false;
@@ -50,6 +52,9 @@ public final class PipeScanner {
                     }
                     pipes++;
                     open |= c.type() == Cell.Type.VENT;
+                    if (c.type() == Cell.Type.PUMP) {
+                        pumps.add(n);
+                    }
                     if (weakest == null || c.material().maxPressureBar() < weakest.maxPressureBar()) {
                         weakest = c.material();
                     }
@@ -59,6 +64,6 @@ public final class PipeScanner {
                 }
             }
         }
-        return new Scan(ports, weakest, open, pipes);
+        return new Scan(ports, weakest, open, pipes, pumps);
     }
 }

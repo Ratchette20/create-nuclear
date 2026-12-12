@@ -33,6 +33,10 @@ public final class PlantSimulator {
     public static final double COLD_SINK_C = 35.0;
     /** Chaleur latente de vaporisation de l'eau, kJ/kg (1 kg ≈ 1 mB). */
     public static final double LATENT_KJ_PER_MB = 2.257;
+    /** Circulation naturelle d'un circuit sans pompe (thermosiphon), part du débit nominal. */
+    public static final double NATURAL_FLOW = 0.15;
+    /** Une pompe en marche assure le débit nominal de ce nombre de cases de circuit. */
+    public static final double PUMP_VOLUME_BLOCKS = 30.0;
     /** Pression de consigne par défaut d'un pressuriseur, en bar. */
     public static final double DEFAULT_SETPOINT_BAR = 60.0;
     /** Fuite d'un circuit percé : part du fluide perdue par seconde. */
@@ -53,6 +57,7 @@ public final class PlantSimulator {
         Status status = Status.NORMAL;
         String weakest = "";
         double flow = 1.0;
+        Double manualFlow;
         double heatInKw;
     }
 
@@ -106,7 +111,7 @@ public final class PlantSimulator {
 
     /** Débit des pompes du circuit qui contient ce côté de structure, de 0 à 1. */
     public void setFlow(String nodeId, int side, double flow) {
-        states[circuitIndex(nodeId, side)].flow = Math.max(0, Math.min(1, flow));
+        states[circuitIndex(nodeId, side)].manualFlow = Math.max(0, Math.min(1, flow));
     }
 
     /** Arrêt d'urgence automatique : les barres s'insèrent si le circuit dépasse cette part de ses limites. */
@@ -177,6 +182,17 @@ public final class PlantSimulator {
     public void step(double dt) {
         for (State s : states) {
             s.heatInKw = 0;
+        }
+        // Débit de chaque circuit : commande manuelle, sinon pompes (si elles sont modélisées), sinon nominal.
+        for (Circuit c : circuits) {
+            State st = states[c.index()];
+            if (st.manualFlow != null) {
+                st.flow = st.manualFlow;
+            } else if (graph.pumpsModelled()) {
+                st.flow = Math.min(1.0, NATURAL_FLOW + c.pumps() * PUMP_VOLUME_BLOCKS / Math.max(1, c.volume()));
+            } else {
+                st.flow = 1.0;
+            }
         }
         // 0. Sécurité : insertion automatique des barres près des limites du circuit.
         for (String id : autoScram) {
