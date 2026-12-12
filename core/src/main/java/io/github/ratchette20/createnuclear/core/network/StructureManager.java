@@ -16,8 +16,8 @@ import java.util.Optional;
  * cuve) et permet à un relais encodé d'en lire les données. Une structure qui n'est plus valide est retirée :
  * ses relais perdent le signal.
  *
- * <p>Ce registre est en mémoire. Côté Minecraft, il doit être reconstruit au chargement du monde (les
- * contrôleurs mémorisent qu'ils sont assemblés) ; voir la feuille de route.
+ * <p>Ce registre est en mémoire. Côté Minecraft, il est sauvegardé via {@link #bindings()} et
+ * {@link #reactorState}, puis reconstruit au chargement du monde par réassemblage.
  */
 public final class StructureManager {
 
@@ -105,6 +105,29 @@ public final class StructureManager {
             return;
         }
         a.status = a.simulator.step(a.detection.rodInsertion(), coolantFlow, coolantC, dt);
+    }
+
+    /** Structures assemblées, pour la sauvegarde. */
+    public java.util.List<StructureBinding> bindings() {
+        java.util.List<StructureBinding> out = new java.util.ArrayList<>();
+        for (Map.Entry<Key, Assembled> e : structures.entrySet()) {
+            out.add(new StructureBinding(e.getKey().dimension(), e.getKey().controller(), e.getValue().detection.kind()));
+        }
+        return out;
+    }
+
+    /** État dynamique de la cuve d'une structure assemblée, ou vide hors cuve. */
+    public Optional<ReactorSimulator.State> reactorState(String dimension, Vec3i controller) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        return a == null || a.simulator == null ? Optional.empty() : Optional.of(a.simulator.state());
+    }
+
+    /** Rétablit l'état dynamique d'une cuve après un rechargement ; sans effet si elle n'est pas assemblée. */
+    public void restoreReactorState(String dimension, Vec3i controller, ReactorSimulator.State state) {
+        Assembled a = structures.get(new Key(dimension, controller));
+        if (a != null && a.simulator != null) {
+            a.simulator.restore(state);
+        }
     }
 
     /** Renseigne le fluide contenu (alimenté plus tard par la tuyauterie). */

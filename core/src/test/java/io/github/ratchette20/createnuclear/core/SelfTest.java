@@ -549,6 +549,27 @@ public final class SelfTest {
         b.step(0.5);
         check(a.read("R").temperatureC() == b.read("R").temperatureC(), "la simulation reprend de façon identique");
         check(throwsIllegalArgument(() -> b.restoreCircuits(java.util.List.of())), "topologie différente refusée");
+
+        // Persistance du registre : on sauvegarde les liaisons + l'état, on réassemble à neuf et on restaure.
+        Grid world = vessel5(m("steel"));
+        world.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        StructureManager first = new StructureManager();
+        first.assemble("minecraft:overworld", world, CTRL);
+        for (int i = 0; i < 600; i++) {
+            first.tick("minecraft:overworld", CTRL, 1.0, 20, 1.0);
+        }
+        var bindings = first.bindings();
+        var state = first.reactorState("minecraft:overworld", CTRL).orElseThrow();
+        StructureManager second = new StructureManager();
+        for (var binding : bindings) {
+            second.assemble(binding.dimension(), world, binding.controller());
+        }
+        second.restoreReactorState("minecraft:overworld", CTRL, state);
+        check(bindings.size() == 1 && second.isAssembled("minecraft:overworld", CTRL), "la structure est réassemblée au rechargement");
+        check(second.telemetry("minecraft:overworld", CTRL).orElseThrow().temperatureC()
+                        == first.telemetry("minecraft:overworld", CTRL).orElseThrow().temperatureC(),
+                "la température de la cuve est retrouvée après rechargement");
+        check(first.reactorState("minecraft:overworld", new Vec3i(9, 9, 9)).isEmpty(), "pas d'état pour une structure inconnue");
     }
 
     private static void turbines() {

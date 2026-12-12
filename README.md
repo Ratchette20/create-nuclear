@@ -173,3 +173,11 @@ chaque étape rend 1,0 à 1,2 fois l'énergie consommée). L'emplacement de comb
 - **Recettes de craft** : coques, contrôleurs, ports, pupitres, intérieur de cuve, clé, relais vierge (33 recettes,
   `tools/recipes_data.py`). Les recettes Create (concassage, lavage, mélange) suivent le format de Create 0.5/6.0 :
   à confirmer en jeu. La duplication d'un relais (copie des données) demande une recette spéciale en Java : à faire.
+
+## Persistance et simulation en jeu
+
+`StructurePersistence` (Forge, non compilé) sauvegarde les structures assemblées et l'état de la cuve dans le dossier du
+monde (toutes les 30 s et à l'arrêt) et les réassemble au démarrage depuis les blocs. Les structures assemblées vivent
+déjà : une cuve est simulée chaque seconde, chunk chargé uniquement, avec un refroidissement provisoire (débit nominal,
+eau à 20 °C) en attendant que les circuits (`core/circuit`) soient branchés aux blocs. Arrêt d'urgence automatique et
+sauvegarde de l'état des circuits : prêts dans le cœur de simulation.

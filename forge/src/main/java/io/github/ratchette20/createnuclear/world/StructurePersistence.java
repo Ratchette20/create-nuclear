@@ -1,0 +1,155 @@
+package io.github.ratchette20.createnuclear.world;
+
+import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
+import io.github.ratchette20.createnuclear.core.network.StructureBinding;
+import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStartedEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Sauvegarde des structures assemblées : liaisons (dimension, contrôleur) et état de la cuve. Au démarrage, chaque
+ * structure est réassemblée depuis le monde (le monde fait foi : une structure détruite hors ligne disparaît), puis
+ * l'état dynamique est restauré. Non compilé contre Forge : à vérifier en jeu.
+ */
+public final class StructurePersistence {
+
+    private static final String DATA_NAME = "createnuclear_structures";
+    /** La simulation avance d'un pas de 1 s toutes les 20 ticks ; sauvegarde toutes les 30 s. */
+    private static final int SIM_PERIOD_TICKS = 20;
+    private static final int SAVE_PERIOD_TICKS = 600;
+
+    private StructurePersistence() {
+    }
+
+    /** Données stockées dans le dossier du monde. */
+    public static final class Data extends SavedData {
+
+        record Entry(StructureBinding binding, ReactorSimulator.State state) {
+        }
+
+        private final List<Entry> entries = new ArrayList<>();
+
+        static Data load(CompoundTag tag) {
+            Data data = new Data();
+            for (Tag t : tag.getList("Structures", Tag.TAG_COMPOUND)) {
+                CompoundTag c = (CompoundTag) t;
+                var kind = io.github.ratchette20.createnuclear.core.structure.StructureKind.fromId(c.getString("Kind"));
+                if (kind.isEmpty()) {
+                    continue;   // structure inconnue (mod mis à jour) : ignorée
+                }
+                StructureBinding binding = new StructureBinding(c.getString("Dimension"),
+                        new Vec3i(c.getInt("X"), c.getInt("Y"), c.getInt("Z")), kind.get());
+                ReactorSimulator.State state = c.contains("Power")
+                        ? new ReactorSimulator.State(c.getDouble("Power"), c.getDouble("Temperature"),
+                        c.getDouble("Decay"), c.getDouble("Burnup"))
+                        : null;
+                data.entries.add(new Entry(binding, state));
+            }
+            return data;
+        }
+
+        @Override
+        public CompoundTag save(CompoundTag tag) {
+            ListTag list = new ListTag();
+            for (Entry e : entries) {
+                CompoundTag c = new CompoundTag();
+                c.putString("Dimension", e.binding().dimension());
+                c.putInt("X", e.binding().controller().x());
+                c.putInt("Y", e.binding().controller().y());
+                c.putInt("Z", e.binding().controller().z());
+                c.putString("Kind", e.binding().kind().id());
+                if (e.state() != null) {
+                    c.putDouble("Power", e.state().power());
+                    c.putDouble("Temperature", e.state().temperatureC());
+                    c.putDouble("Decay", e.state().decayPower());
+                    c.putDouble("Burnup", e.state().burnup());
+                }
+                list.add(c);
+            }
+            tag.put("Structures", list);
+            return tag;
+        }
+
+        void snapshot() {
+            entries.clear();
+            var manager = ServerStructures.get();
+            for (StructureBinding b : manager.bindings()) {
+                entries.add(new Entry(b, manager.reactorState(b.dimension(), b.controller()).orElse(null)));
+            }
+            setDirty();
+        }
+    }
+
+    private static Data data(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(Data::load, Data::new, DATA_NAME);
+    }
+
+    private static ServerLevel level(MinecraftServer server, String dimension) {
+        ResourceLocation id = ResourceLocation.tryParse(dimension);
+        return id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
+    }
+
+    public static void onServerStarted(ServerStartedEvent event) {
+        MinecraftServer server = event.getServer();
+        var manager = ServerStructures.get();
+        for (Data.Entry e : data(server).entries) {
+            ServerLevel level = level(server, e.binding().dimension());
+            if (level == null) {
+                continue;
+            }
+            Vec3i c = e.binding().controller();
+            if (!level.isLoaded(new BlockPos(c.x(), c.y(), c.z()))) {
+                level.getChunkAt(new BlockPos(c.x(), c.y(), c.z()));   // charge le chunk du contrôleur
+            }
+            manager.assemble(e.binding().dimension(), new McWorldView(level), c);
+            if (e.state() != null) {
+                manager.restoreReactorState(e.binding().dimension(), c, e.state());
+            }
+        }
+    }
+
+    public static void onServerStopping(ServerStoppingEvent event) {
+        data(event.getServer()).snapshot();
+    }
+
+    /** Fait vivre les structures assemblées. Refroidissement provisoire : débit nominal, eau à 20 °C. */
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        MinecraftServer server = event.getServer();
+        int tick = server.getTickCount();
+        if (tick % SIM_PERIOD_TICKS != 0) {
+            return;
+        }
+        var manager = ServerStructures.get();
+        for (StructureBinding b : manager.bindings()) {
+            ServerLevel level = level(server, b.dimension());
+            Vec3i c = b.controller();
+            if (level == null || !level.isLoaded(new BlockPos(c.x(), c.y(), c.z()))) {
+                continue;   // chunk déchargé : la simulation attend
+            }
+            if (manager.revalidate(b.dimension(), new McWorldView(level), c)) {
+                manager.tick(b.dimension(), c, 1.0, ReactorSimulator.AMBIENT_C, SIM_PERIOD_TICKS / 20.0);
+            }
+        }
+        if (tick % SAVE_PERIOD_TICKS == 0) {
+            data(server).snapshot();
+        }
+    }
+}

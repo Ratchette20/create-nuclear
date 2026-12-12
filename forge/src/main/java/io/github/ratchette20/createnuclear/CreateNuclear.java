@@ -21,6 +21,9 @@ public final class CreateNuclear {
         ModItems.register(modBus);
         ModTabs.register(modBus);
         MinecraftForge.EVENT_BUS.addListener(ServerStructures::onServerStopped);
+        MinecraftForge.EVENT_BUS.addListener(io.github.ratchette20.createnuclear.world.StructurePersistence::onServerStarted);
+        MinecraftForge.EVENT_BUS.addListener(io.github.ratchette20.createnuclear.world.StructurePersistence::onServerStopping);
+        MinecraftForge.EVENT_BUS.addListener(io.github.ratchette20.createnuclear.world.StructurePersistence::onServerTick);
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> modBus.addListener(
                 (net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(
                         () -> net.createmod.ponder.foundation.PonderIndex.addPlugin(
