@@ -93,9 +93,7 @@ l'info-bulle). Il est prévu pour être placé dans un pupitre afin d'afficher l
 et le fluide de la structure, et pour être dupliqué (`Relay.duplicate` dans `core`). Si la structure est cassée, le
 relais perd le signal ; il le retrouve quand elle est réassemblée.
 
-**Pas encore fait** : placer un relais dans un pupitre (les pupitres n'ont pas de logique), la recette de duplication,
-la persistance (après un redémarrage du monde il faut réassembler), la simulation qui tourne dans le jeu (il manque la
-tuyauterie pour le refroidissement) et les recettes de fabrication.
+Voir « Pupitres fonctionnels » et « Persistance » plus bas pour ce qui est maintenant en place.
 
 ## Vérifier le cœur de simulation
 
@@ -136,15 +134,16 @@ longtemps. Tout se règle avec `BASE_LIFETIME_S` et `BURNUP_PENALTY` dans `React
 
 ## Feuille de route (reste à faire)
 
-1. Persistance des structures assemblées ; pupitre fonctionnel (relais posé, mesures affichées) ; duplication du relais.
-2. Tuyaux et réseau de circuit : limites de pression/température selon le matériau du tuyau, circuit fermé ou ouvert,
-   échange de pression/chaleur/débit entre structures reliées (la plus faible pièce limite le circuit).
-3. Pompes, échangeur (générateur de vapeur : chaleur du primaire vers le secondaire sans mélange), condenseur,
-   pressuriseur, tour de refroidissement actifs.
-4. Turbines (vapeur -> mouvement Create) et alternateur ; vannes.
-5. Uranium (minerai), enrichissement (chaîne de machines), combustible usé, eau lourde, acier ; recettes de craft + JEI.
-6. Vrai mécanisme des barres de contrôle, sécurités (arrêt d'urgence, fuite, surpression) ; scènes Ponder des circuits.
-7. Compilation et test en jeu du module Forge ; équilibrage ; portage 1.19.2.
+Fait (cœur de simulation testé) : circuits, échangeurs, turbine, alternateur, arrêt d'urgence, sauvegarde d'état,
+niveaux de combustible. Fait (Forge, non compilé) : persistance, pupitres, relais dupliquable, ressources et recettes.
+
+1. **Brancher les circuits aux blocs** : tuyaux (blocs), pompes, vannes ; relier `PlantSimulator` aux structures
+   assemblées (aujourd'hui la cuve est refroidie par un débit provisoire).
+2. **Turbine et alternateur en jeu** : arbre cinétique Create, sortie d'énergie.
+3. **Centrifugeuse d'enrichissement** (remplace le placeholder de craft), combustible usé, eau lourde.
+4. **Vrai mécanisme des barres de contrôle** (levier, signal Redstone) ; effets des incidents (fuite, explosion).
+5. **Ponder** : scènes pour la turbine, les circuits (BWR, deux circuits), l'enrichissement ; JEI.
+6. **Compilation et test en jeu du module Forge** (jamais compilé) ; équilibrage ; portage 1.19.2.
 
 ## Circuits et turbine (cœur de simulation)
 
