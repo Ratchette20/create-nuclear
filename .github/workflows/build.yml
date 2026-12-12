@@ -46,9 +46,8 @@ jobs:
           mkdir -p forge/run
           echo "eula=true" > forge/run/eula.txt
           printf 'online-mode=false\nlevel-type=flat\n' > forge/run/server.properties
-          ./gradlew :forge:tasks --all --no-daemon --console=plain 2>&1 | grep -a -i -E "^(run|gen|prepare)|server|Task" | head -40
           # Le serveur lit « stop » sur son entrée standard : on la lui envoie après le démarrage.
-          (sleep 200; echo stop) | timeout 420 ./gradlew :forge:runServer --no-daemon --console=plain > boot.log 2>&1 || true
+          (sleep 200; echo stop) | timeout 420 ./gradlew :forge:runServer --no-configure-on-demand --no-daemon --console=plain > boot.log 2>&1 || true
           echo "--- Résumé"
           wc -l boot.log
           echo "--- Début"; head -40 boot.log | cut -c1-300
