@@ -49,7 +49,10 @@ jobs:
           # Le serveur lit « stop » sur son entrée standard : on la lui envoie après le démarrage.
           (sleep 200; echo stop) | timeout 420 ./gradlew :forge:runServer --no-daemon --console=plain > boot.log 2>&1 || true
           echo "--- Résumé"
-          grep -a -E "Done \(|Mod loading has failed|Failed to|Exception|ERROR|WARN.*(recipe|loot|biome|feature|tag)" boot.log | head -60 || true
+          wc -l boot.log
+          echo "--- Début"; head -40 boot.log | cut -c1-300
+          echo "--- Erreurs"; grep -a -n -E "Done \(|Mod loading has failed|Failed to|Exception|\[ERROR\]|/ERROR|FAILED|What went wrong" boot.log | head -60 | cut -c1-400
+          echo "--- Fin"; tail -40 boot.log | cut -c1-300
       - uses: actions/upload-artifact@v4
         if: always()
         with:
