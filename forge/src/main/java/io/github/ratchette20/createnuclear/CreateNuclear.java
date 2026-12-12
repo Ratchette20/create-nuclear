@@ -20,6 +20,7 @@ public final class CreateNuclear {
         var modBus = FMLJavaModLoadingContext.get().getModEventBus();
         ModBlocks.register(modBus);
         ModBlockEntities.register(modBus);
+        io.github.ratchette20.createnuclear.registry.ModRecipes.register(modBus);
         ModItems.register(modBus);
         ModTabs.register(modBus);
         MinecraftForge.EVENT_BUS.addListener(ServerStructures::onServerStopped);

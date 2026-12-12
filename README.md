@@ -172,7 +172,7 @@ chaque étape rend 1,0 à 1,2 fois l'énergie consommée). L'emplacement de comb
   centrifugeuse, pas encore faite.
 - **Recettes de craft** : coques, contrôleurs, ports, pupitres, intérieur de cuve, clé, relais vierge (33 recettes,
   `tools/recipes_data.py`). Les recettes Create (concassage, lavage, mélange) suivent le format de Create 0.5/6.0 :
-  à confirmer en jeu. La duplication d'un relais (copie des données) demande une recette spéciale en Java : à faire.
+  à confirmer en jeu. La duplication d'un relais (relais encodé + vierge, l'original reste) est une recette à code Java (`RelayDuplicationRecipe`), non compilée.
 
 ## Persistance et simulation en jeu
 

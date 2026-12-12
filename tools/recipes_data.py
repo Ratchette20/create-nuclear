@@ -95,6 +95,8 @@ def recipes():
                                       {"R": "minecraft:redstone", "T": "create:electron_tube",
                                        "B": "create:brass_sheet"}, 2)
 
+    r["network_relay_duplication"] = {"type": f"{MOD}:relay_duplication", "category": "misc"}   # recette à code (Java)
+
     # --- Combustible : 1 assemblage naturel, puis 3 pour 1 au niveau suivant (placeholder d'enrichissement)
     r["fuel_assembly_natural"] = shaped("fuel_assembly_natural", ["IYI", "IYI", "SYS"],
                                         {"I": "create:iron_sheet", "Y": "yellowcake", "S": "steel_ingot"})

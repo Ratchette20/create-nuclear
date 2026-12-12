@@ -933,6 +933,8 @@ def main():
     # Recettes : tout objet du mod cité doit exister (bloc ou objet).
     known_all = known | {i[0] for i in ITEMS}
     for rname, body in recipes_data.recipes().items():
+        if body["type"] == f"{MOD}:relay_duplication":
+            continue   # recette à code : aucun ingrédient à vérifier
         refs = [v["item"] for v in body.get("key", {}).values()] + [i["item"] for i in body.get("ingredients", [])]
         refs += [body["result"]["item"]] if isinstance(body.get("result"), dict) else [body["result"]] if "result" in body else []
         refs += [r["item"] for r in body.get("results", [])]
