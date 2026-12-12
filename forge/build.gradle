@@ -34,18 +34,19 @@ minecraft {
 }
 
 repositories {
-    // Chaque dépôt n'est interrogé que pour ses propres groupes : un dépôt lent ou en panne ne bloque plus le reste.
-    exclusiveContent {
-        forRepository { maven { url = 'https://maven.createmod.net' } }   // Create, Ponder, Flywheel
-        filter {
+    // Chaque dépôt n'est interrogé que pour ses propres groupes (un dépôt lent ou en panne ne bloque plus le reste).
+    // Pas d'exclusiveContent : le dépôt local de ForgeGradle (fg.deobf) doit pouvoir fournir ces mêmes groupes remappés.
+    maven {
+        url = 'https://maven.createmod.net'    // Create, Ponder, Flywheel
+        content {
             includeGroup 'com.simibubi.create'
             includeGroup 'net.createmod.ponder'
             includeGroup 'dev.engine-room.flywheel'
         }
     }
-    exclusiveContent {
-        forRepository { maven { url = 'https://maven.ithundxr.dev/mirror' } }   // Registrate
-        filter { includeGroup 'com.tterrag.registrate' }
+    maven {
+        url = 'https://maven.ithundxr.dev/mirror'    // Registrate
+        content { includeGroup 'com.tterrag.registrate' }
     }
 }
 
