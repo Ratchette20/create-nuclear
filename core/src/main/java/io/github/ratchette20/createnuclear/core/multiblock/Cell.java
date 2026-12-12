@@ -19,6 +19,10 @@ public record Cell(Type type, Material material, StructureKind kind, InternalKin
         CONTROLLER,
         PORT,
         INTERNAL,
+        /** Tuyau : relie deux ports, a un matériau (limite de pression et de température). */
+        PIPE,
+        /** Tuyau dont le bout est à l'air libre : le circuit devient ouvert. */
+        VENT,
         /** N'importe quel autre bloc : interdit dans une structure. */
         OTHER
     }
@@ -34,6 +38,14 @@ public record Cell(Type type, Material material, StructureKind kind, InternalKin
         return new Cell(Type.PORT, material, null, null, 0);
     }
 
+    public static Cell pipe(Material material) {
+        return new Cell(Type.PIPE, material, null, null, 0);
+    }
+
+    public static Cell vent(Material material) {
+        return new Cell(Type.VENT, material, null, null, 0);
+    }
+
     public static Cell controller(StructureKind kind, Material material) {
         return new Cell(Type.CONTROLLER, material, kind, null, 0);
     }
@@ -47,6 +59,10 @@ public record Cell(Type type, Material material, StructureKind kind, InternalKin
 
     public static Cell internal(InternalKind internal) {
         return internal(internal, 0);
+    }
+
+    public boolean isPipe() {
+        return type == Type.PIPE || type == Type.VENT;
     }
 
     /** Vrai pour les blocs qui forment la coque : paroi, contrôleur, port. */

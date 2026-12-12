@@ -15,6 +15,8 @@ import io.github.ratchette20.createnuclear.core.network.Telemetry;
 import io.github.ratchette20.createnuclear.core.circuit.Alternator;
 import io.github.ratchette20.createnuclear.core.fuel.FuelTier;
 import io.github.ratchette20.createnuclear.core.circuit.CircuitGraph;
+import io.github.ratchette20.createnuclear.core.circuit.PipeScanner;
+import io.github.ratchette20.createnuclear.core.circuit.PlantBuilder;
 import io.github.ratchette20.createnuclear.core.circuit.PlantSimulator;
 import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
 import io.github.ratchette20.createnuclear.core.structure.Material;
@@ -45,6 +47,7 @@ public final class SelfTest {
         turbines();
         fuelTiers();
         safetyAndSave();
+        pipes();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -513,6 +516,72 @@ public final class SelfTest {
         check(FuelTier.HIGH.next().isEmpty() && FuelTier.HIGH.inputsForNextTier() == 0, "pas de niveau au-delà du dernier");
     }
 
+
+
+    /** Deux structures côte à côte : cuve (0..4) et pressuriseur (8..10), reliées par des tuyaux sur y=2, z=2. */
+    private static Grid twoStructures(Cell pipe) {
+        Grid w = vessel5(m("steel"));
+        w.set(4, 2, 2, Cell.port(m("steel")));
+        Grid p = Grid.box(3, 4, 3, Cell.wall(m("steel")));
+        p.set(1, 0, 1, Cell.controller(StructureKind.PRESSURIZER, m("steel")));
+        p.set(0, 2, 1, Cell.port(m("steel")));
+        p.cells.forEach((pos, cell) -> w.set(pos.x() + 8, pos.y(), pos.z() + 1, cell));
+        for (int x = 5; x <= 7; x++) {
+            w.set(x, 2, 2, pipe);
+        }
+        return w;
+    }
+
+    private static java.util.List<PlantBuilder.Structure> detectAll(Grid w) {
+        java.util.List<PlantBuilder.Structure> out = new java.util.ArrayList<>();
+        for (Vec3i c : new Vec3i[] {CTRL, new Vec3i(9, 0, 2)}) {
+            var d = (DetectionResult.Valid) MultiblockDetector.detect(w, c);
+            out.add(new PlantBuilder.Structure(new StructureBinding("minecraft:overworld", c, d.kind()), d));
+        }
+        return out;
+    }
+
+    private static void pipes() {
+        Grid w = twoStructures(Cell.pipe(m("steel")));
+        var scan = PipeScanner.scan(w, new Vec3i(4, 2, 2));
+        check(scan.ports().equals(java.util.Set.of(new Vec3i(8, 2, 2))) && scan.pipes() == 3 && !scan.open(),
+                "le tuyau relie le port de la cuve à celui du pressuriseur (" + scan + ")");
+        check(PipeScanner.scan(w, new Vec3i(8, 2, 2)).ports().contains(new Vec3i(4, 2, 2)), "dans les deux sens");
+
+        var plant = PlantBuilder.build(w, detectAll(w));
+        var circuits = plant.graph().circuits();
+        check(circuits.size() == 1 && circuits.get(0).closed() && plant.graph().nodes().size() == 2,
+                "un seul circuit fermé reliant la cuve et le pressuriseur");
+
+        // Un tuyau en cuivre dans la ligne fait de lui le maillon faible.
+        Grid mixed = twoStructures(Cell.pipe(m("steel")));
+        mixed.set(6, 2, 2, Cell.pipe(m("copper")));
+        var weak = PlantBuilder.build(mixed, detectAll(mixed)).graph().circuits().get(0);
+        check(weak.weakestPressure().equals("pipe:copper"), "un tuyau en cuivre limite le circuit (" + weak.weakestPressure() + ")");
+
+        // Un tuyau ouvert à l'air libre rend le circuit ouvert.
+        Grid vented = twoStructures(Cell.pipe(m("steel")));
+        vented.set(6, 2, 2, Cell.vent(m("steel")));
+        check(!PlantBuilder.build(vented, detectAll(vented)).graph().circuits().get(0).closed(), "tuyau ouvert : circuit ouvert");
+
+        // Sans tuyau : deux circuits séparés ; tuyau coupé : le réseau se sépare.
+        Grid cut = twoStructures(Cell.pipe(m("steel")));
+        cut.cells.remove(new Vec3i(6, 2, 2));
+        check(PlantBuilder.build(cut, detectAll(cut)).graph().circuits().size() == 2, "tuyau coupé : deux circuits");
+        Grid touching = twoStructures(Cell.pipe(m("steel")));
+        for (int x = 5; x <= 7; x++) {
+            touching.cells.remove(new Vec3i(x, 2, 2));
+        }
+        check(PlantBuilder.build(touching, detectAll(touching)).graph().circuits().size() == 2, "sans tuyau : séparés");
+
+        // Le circuit construit tourne dans le simulateur.
+        PlantSimulator sim = new PlantSimulator(plant.graph());
+        sim.addReactor(PlantBuilder.id(detectAll(w).get(0).binding()), new ReactorSimulator(StructureStats.of(m("steel")), 8, 10));
+        sim.setRods(PlantBuilder.id(detectAll(w).get(0).binding()), 0.0);
+        plantRun(sim, 600);
+        check(sim.read(PlantBuilder.id(detectAll(w).get(0).binding())).pressureBar() >= PlantSimulator.DEFAULT_SETPOINT_BAR,
+                "le pressuriseur détecté par les tuyaux impose sa pression à la cuve");
+    }
 
     private static void safetyAndSave() {
         StructureStats steel = StructureStats.of(m("steel"));
