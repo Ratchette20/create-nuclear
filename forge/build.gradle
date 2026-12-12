@@ -34,8 +34,19 @@ minecraft {
 }
 
 repositories {
-    maven { url = 'https://maven.createmod.net' }          // Create, Ponder, Flywheel
-    maven { url = 'https://maven.ithundxr.dev/mirror' }    // Registrate
+    // Chaque dépôt n'est interrogé que pour ses propres groupes : un dépôt lent ou en panne ne bloque plus le reste.
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.createmod.net' } }   // Create, Ponder, Flywheel
+        filter {
+            includeGroup 'com.simibubi.create'
+            includeGroup 'net.createmod.ponder'
+            includeGroup 'dev.engine-room.flywheel'
+        }
+    }
+    exclusiveContent {
+        forRepository { maven { url = 'https://maven.ithundxr.dev/mirror' } }   // Registrate
+        filter { includeGroup 'com.tterrag.registrate' }
+    }
 }
 
 dependencies {
