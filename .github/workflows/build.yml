@@ -1,0 +1,64 @@
+name: build
+
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+
+jobs:
+  core:
+    name: Cœur de simulation (tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :core:selfTest --no-daemon
+
+  forge:
+    name: Module Forge (compilation)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :forge:build --no-daemon --stacktrace
+
+  server:
+    name: Démarrage d'un serveur de test (chargement du mod)
+    runs-on: ubuntu-latest
+    needs: forge
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Lancer le serveur (arrêt automatique)
+        run: |
+          mkdir -p forge/run
+          echo "eula=true" > forge/run/eula.txt
+          printf 'online-mode=false\nlevel-type=flat\n' > forge/run/server.properties
+          # Le serveur lit « stop » sur son entrée standard : on la lui envoie après le démarrage.
+          (sleep 200; echo stop) | timeout 420 ./gradlew :forge:runServer --no-configure-on-demand --no-daemon --console=plain > boot.log 2>&1 || true
+          echo "--- Résumé"
+          wc -l boot.log
+          echo "--- Début"; head -40 boot.log | cut -c1-300
+          echo "--- Erreurs"; grep -a -n -E "Done \(|Mod loading has failed|Failed to|Exception|\[ERROR\]|/ERROR|FAILED|What went wrong" boot.log | head -60 | cut -c1-400
+          echo "--- Fin"; tail -40 boot.log | cut -c1-300
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: boot-log
+          path: |
+            boot.log
+            forge/run/logs/latest.log
+      - name: Vérifier le démarrage
+        run: grep -a -q "Done (" boot.log

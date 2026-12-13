@@ -1,5 +1,6 @@
 package io.github.ratchette20.createnuclear.world;
 
+import io.github.ratchette20.createnuclear.core.network.PlantRuntime;
 import io.github.ratchette20.createnuclear.core.network.StructureManager;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 
@@ -7,12 +8,12 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
  * Registre des structures assemblées de la partie en cours. Il est vidé à l'arrêt du serveur pour ne rien
  * mélanger d'un monde à l'autre.
  *
- * <p>Limite actuelle : il n'est pas sauvegardé. Après un redémarrage, il faut réassembler (le relais, lui, est
- * conservé et retrouve le signal). La persistance passera par les contrôleurs.
+ * <p>Il est sauvegardé et rechargé par {@link StructurePersistence} (réassemblage depuis le monde au démarrage).
  */
 public final class ServerStructures {
 
     private static StructureManager manager = new StructureManager();
+    private static PlantRuntime runtime = new PlantRuntime(manager);
 
     private ServerStructures() {
     }
@@ -21,7 +22,13 @@ public final class ServerStructures {
         return manager;
     }
 
+    /** La centrale : circuits reconstruits depuis les tuyaux, simulation, mesures vers les pupitres. */
+    public static PlantRuntime runtime() {
+        return runtime;
+    }
+
     public static void onServerStopped(ServerStoppedEvent event) {
         manager = new StructureManager();
+        runtime = new PlantRuntime(manager);
     }
 }

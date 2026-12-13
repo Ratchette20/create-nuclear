@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createnuclear:console_blank"
+    },
+    {
+      "item": "minecraft:glass_pane"
+    },
+    {
+      "item": "create:electron_tube"
+    }
+  ],
+  "result": {
+    "item": "createnuclear:console_screens",
+    "count": 1
+  }
+}

@@ -7,11 +7,18 @@ import io.github.ratchette20.createnuclear.core.multiblock.MultiblockDetector;
 import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
 import io.github.ratchette20.createnuclear.core.multiblock.WorldView;
 import io.github.ratchette20.createnuclear.core.network.AssemblyOutcome;
+import io.github.ratchette20.createnuclear.core.network.PlantRuntime;
 import io.github.ratchette20.createnuclear.core.network.Reading;
 import io.github.ratchette20.createnuclear.core.network.Relay;
 import io.github.ratchette20.createnuclear.core.network.StructureBinding;
 import io.github.ratchette20.createnuclear.core.network.StructureManager;
 import io.github.ratchette20.createnuclear.core.network.Telemetry;
+import io.github.ratchette20.createnuclear.core.circuit.Alternator;
+import io.github.ratchette20.createnuclear.core.fuel.FuelTier;
+import io.github.ratchette20.createnuclear.core.circuit.CircuitGraph;
+import io.github.ratchette20.createnuclear.core.circuit.PipeScanner;
+import io.github.ratchette20.createnuclear.core.circuit.PlantBuilder;
+import io.github.ratchette20.createnuclear.core.circuit.PlantSimulator;
 import io.github.ratchette20.createnuclear.core.sim.ReactorSimulator;
 import io.github.ratchette20.createnuclear.core.structure.Material;
 import io.github.ratchette20.createnuclear.core.structure.Materials;
@@ -37,6 +44,13 @@ public final class SelfTest {
         fuelAndRods();
         findControllers();
         relays();
+        circuits();
+        turbines();
+        fuelTiers();
+        safetyAndSave();
+        pipes();
+        pumps();
+        incidents();
         if (failures > 0) {
             System.err.println(failures + " vérification(s) en échec");
             System.exit(1);
@@ -129,7 +143,7 @@ public final class SelfTest {
                 "sans refroidissement, la cuve en cuivre cède avant celle en acier (" + copperFails + " s / " + steelFails + " s)");
 
         // Consommation de combustible : équilibrée (ni trop vite, ni infinie).
-        check(ReactorSimulator.fullPowerLifetimeS(1.0) == 3600.0, "enrichissement 1 : 1 h à pleine puissance");
+        check(ReactorSimulator.fullPowerLifetimeS(1.0) == 7200.0, "enrichissement 1 : 2 h à pleine puissance");
         check(ReactorSimulator.fullPowerLifetimeS(0.2) < ReactorSimulator.fullPowerLifetimeS(1.0),
                 "moins enrichi : dure moins longtemps");
         ReactorSimulator idle = new ReactorSimulator(steel, 8, 10);
@@ -461,6 +475,421 @@ public final class SelfTest {
             }
         }
         return -1;
+    }
+
+
+    private static CircuitGraph pwr(Material pipe) {
+        return pwr(pipe, 100);
+    }
+
+    private static CircuitGraph pwr(Material pipe, int towerVolume) {
+        StructureStats steel = StructureStats.of(m("steel"));
+        return new CircuitGraph()
+                .addNode("R", StructureKind.REACTOR_VESSEL, steel, 27)
+                .addNode("P", StructureKind.PRESSURIZER, steel, 9)
+                .addNode("SG", StructureKind.STEAM_GENERATOR, steel, 27)
+                .addNode("C", StructureKind.CONDENSER, StructureStats.of(m("brass")), 27)
+                .addNode("T", StructureKind.COOLING_TOWER, StructureStats.of(m("concrete")), towerVolume)
+                .connect("R", 0, "P", 0, pipe)
+                .connect("R", 0, "SG", 0, pipe)
+                .connect("SG", 1, "C", 0, pipe)
+                .connect("C", 1, "T", 0, pipe);
+    }
+
+    private static void plantRun(PlantSimulator plant, int seconds) {
+        for (int i = 0; i < seconds * 2; i++) {
+            plant.step(0.5);
+        }
+    }
+
+
+
+    private static void fuelTiers() {
+        check(FuelTier.NONE.energyGj() == 0 && !FuelTier.NONE.isLoaded(), "pas de combustible : pas d'énergie");
+        check(FuelTier.NATURAL.energyGj() < FuelTier.LOW.energyGj() && FuelTier.LOW.energyGj() < FuelTier.HIGH.energyGj(),
+                "plus enrichi : plus d'énergie");
+        check(FuelTier.fromIndex(2) == FuelTier.LOW && FuelTier.fromIndex(99) == FuelTier.HIGH, "index borné");
+        // L'enrichissement doit rester rentable (pas de perte énorme) sans être gratuit.
+        for (FuelTier t : new FuelTier[] {FuelTier.NATURAL, FuelTier.LOW}) {
+            FuelTier up = t.next().orElseThrow();
+            double ratio = up.energyGj() / (t.inputsForNextTier() * t.energyGj());
+            System.out.println("  " + t + " -> " + up + " : x" + ratio + " d'énergie par assemblage consommé");
+            check(ratio >= 0.9 && ratio <= 2.0, "enrichir " + t + " -> " + up + " reste équilibré (" + ratio + ")");
+        }
+        check(FuelTier.HIGH.next().isEmpty() && FuelTier.HIGH.inputsForNextTier() == 0, "pas de niveau au-delà du dernier");
+    }
+
+
+
+    /** Deux structures côte à côte : cuve (0..4) et pressuriseur (8..10), reliées par des tuyaux sur y=2, z=2. */
+    private static Grid twoStructures(Cell pipe) {
+        Grid w = vessel5(m("steel"));
+        w.set(4, 2, 2, Cell.port(m("steel")));
+        Grid p = Grid.box(3, 4, 3, Cell.wall(m("steel")));
+        p.set(1, 0, 1, Cell.controller(StructureKind.PRESSURIZER, m("steel")));
+        p.set(0, 2, 1, Cell.port(m("steel")));
+        p.cells.forEach((pos, cell) -> w.set(pos.x() + 8, pos.y(), pos.z() + 1, cell));
+        for (int x = 5; x <= 7; x++) {
+            w.set(x, 2, 2, pipe);
+        }
+        return w;
+    }
+
+    private static java.util.List<PlantBuilder.Structure> detectAll(Grid w) {
+        java.util.List<PlantBuilder.Structure> out = new java.util.ArrayList<>();
+        for (Vec3i c : new Vec3i[] {CTRL, new Vec3i(9, 0, 2)}) {
+            var d = (DetectionResult.Valid) MultiblockDetector.detect(w, c);
+            out.add(new PlantBuilder.Structure(new StructureBinding("minecraft:overworld", c, d.kind()), d));
+        }
+        return out;
+    }
+
+    private static void pipes() {
+        Grid w = twoStructures(Cell.pipe(m("steel")));
+        Grid blocked = vessel5(m("steel"));
+        blocked.set(2, 2, 2, Cell.pipe(m("steel")));
+        check(problemOf(MultiblockDetector.detect(blocked, CTRL)) == DetectionResult.Problem.INTERIOR_BLOCKED,
+                "un tuyau à l'intérieur d'une structure la bloque");
+        var scan = PipeScanner.scan(w, new Vec3i(4, 2, 2));
+        check(scan.ports().equals(java.util.Set.of(new Vec3i(8, 2, 2))) && scan.pipes() == 3 && !scan.open(),
+                "le tuyau relie le port de la cuve à celui du pressuriseur (" + scan + ")");
+        check(PipeScanner.scan(w, new Vec3i(8, 2, 2)).ports().contains(new Vec3i(4, 2, 2)), "dans les deux sens");
+
+        var plant = PlantBuilder.build(w, detectAll(w));
+        var circuits = plant.graph().circuits();
+        check(circuits.size() == 1 && circuits.get(0).closed() && plant.graph().nodes().size() == 2,
+                "un seul circuit fermé reliant la cuve et le pressuriseur");
+
+        // Un tuyau en cuivre dans la ligne fait de lui le maillon faible.
+        Grid mixed = twoStructures(Cell.pipe(m("steel")));
+        mixed.set(6, 2, 2, Cell.pipe(m("copper")));
+        var weak = PlantBuilder.build(mixed, detectAll(mixed)).graph().circuits().get(0);
+        check(weak.weakestPressure().equals("pipe:copper"), "un tuyau en cuivre limite le circuit (" + weak.weakestPressure() + ")");
+
+        // Un tuyau ouvert à l'air libre rend le circuit ouvert.
+        Grid vented = twoStructures(Cell.pipe(m("steel")));
+        vented.set(6, 2, 2, Cell.vent(m("steel")));
+        check(!PlantBuilder.build(vented, detectAll(vented)).graph().circuits().get(0).closed(), "tuyau ouvert : circuit ouvert");
+
+        // Sans tuyau : deux circuits séparés ; tuyau coupé : le réseau se sépare.
+        Grid cut = twoStructures(Cell.pipe(m("steel")));
+        cut.cells.remove(new Vec3i(6, 2, 2));
+        check(PlantBuilder.build(cut, detectAll(cut)).graph().circuits().size() == 2, "tuyau coupé : deux circuits");
+        Grid touching = twoStructures(Cell.pipe(m("steel")));
+        for (int x = 5; x <= 7; x++) {
+            touching.cells.remove(new Vec3i(x, 2, 2));
+        }
+        check(PlantBuilder.build(touching, detectAll(touching)).graph().circuits().size() == 2, "sans tuyau : séparés");
+
+        // Au niveau du registre : la centrale tourne seule et les pupitres voient les mesures du circuit.
+        StructureManager mgr = new StructureManager();
+        mgr.assemble("minecraft:overworld", w, CTRL);
+        mgr.assemble("minecraft:overworld", w, new Vec3i(9, 0, 2));
+        PlantRuntime runtime = new PlantRuntime(mgr);
+        for (int i = 0; i < 3600; i++) {
+            runtime.step("minecraft:overworld", w, 1.0);
+        }
+        var tp = mgr.telemetry("minecraft:overworld", new Vec3i(9, 0, 2)).orElseThrow();
+        var tr = mgr.telemetry("minecraft:overworld", CTRL).orElseThrow();
+        check(tp.pressureBar() >= PlantSimulator.DEFAULT_SETPOINT_BAR && tr.pressureBar() == tp.pressureBar(),
+                "cuve et pressuriseur affichent la même pression de circuit (" + tr.pressureBar() + " bar)");
+        check(tp.fluid() != null && tp.fluidMb() > 0, "le circuit remplit le fluide du pressuriseur (" + tp.fluidMb() + " mB)");
+        check(tr.powerMw() >= 0 && tr.status() == ReactorSimulator.Status.NORMAL, "la cuve tourne normalement dans la centrale");
+        // On coupe le tuyau : le runtime reconstruit, les deux circuits se séparent (pression de la cuve seule).
+        w.cells.remove(new Vec3i(6, 2, 2));
+        for (int i = 0; i < 5; i++) {
+            runtime.step("minecraft:overworld", w, 1.0);
+        }
+        check(runtime.simulator("minecraft:overworld").circuits().size() == 2, "tuyau coupé : la centrale est reconstruite en 2 circuits");
+        w.set(6, 2, 2, Cell.pipe(m("steel")));
+        // Recharger du combustible dans la cuve la reconstruit : la centrale doit suivre le nouveau simulateur.
+        w.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        mgr.revalidate("minecraft:overworld", w, CTRL);
+        double before = mgr.simulator("minecraft:overworld", CTRL).orElseThrow().temperatureC();
+        for (int i = 0; i < 600; i++) {
+            runtime.step("minecraft:overworld", w, 1.0);
+        }
+        check(mgr.simulator("minecraft:overworld", CTRL).orElseThrow().temperatureC() > before,
+                "la cuve rechargée est bien simulée par la centrale reconstruite");
+        w.cells.remove(new Vec3i(2, 2, 2));
+
+        // Le circuit construit tourne dans le simulateur.
+        PlantSimulator sim = new PlantSimulator(plant.graph());
+        sim.addReactor(PlantBuilder.id(detectAll(w).get(0).binding()), new ReactorSimulator(StructureStats.of(m("steel")), 8, 10));
+        sim.setRods(PlantBuilder.id(detectAll(w).get(0).binding()), 0.0);
+        plantRun(sim, 600);
+        check(sim.read(PlantBuilder.id(detectAll(w).get(0).binding())).pressureBar() >= PlantSimulator.DEFAULT_SETPOINT_BAR,
+                "le pressuriseur détecté par les tuyaux impose sa pression à la cuve");
+    }
+
+
+    private static double hotAfterAnHour(Grid world) {
+        var structures = detectAll(world);
+        var graph = PlantBuilder.build(world, structures).graph();
+        PlantSimulator sim = new PlantSimulator(graph);
+        String id = PlantBuilder.id(structures.get(0).binding());
+        ReactorSimulator core = new ReactorSimulator(StructureStats.of(m("steel")), 8, 10);
+        sim.addReactor(id, core);
+        sim.setRods(id, 0.0);
+        plantRun(sim, 3600);
+        return sim.read(id).temperatureC();   // chaleur réellement transmise au circuit
+    }
+
+
+    private static void incidents() {
+        // Cuve en cuivre (60 bar) chargée en combustible très enrichi, sans pressuriseur : le cœur monte vers ~290 °C,
+        // soit ~70 bar de vapeur saturante -> défaut puis fusion.
+        Grid w = vessel5(m("copper"));
+        for (int x = 1; x <= 3; x++) {
+            w.set(x, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        }
+        StructureManager mgr = new StructureManager();
+        mgr.assemble("minecraft:overworld", w, CTRL);
+        PlantRuntime rt = new PlantRuntime(mgr);
+        boolean melted = false;
+        double firstFault = -1;
+        for (int t = 0; t < 1800 && !melted; t++) {
+            rt.step("minecraft:overworld", w, 1.0);
+            for (var i : rt.drainIncidents()) {
+                melted |= i.type() == PlantRuntime.IncidentType.MELTDOWN;
+            }
+            if (firstFault < 0 && mgr.telemetry("minecraft:overworld", CTRL).map(x -> x.status() != ReactorSimulator.Status.NORMAL).orElse(false)) {
+                firstFault = t;
+            }
+        }
+        System.out.println("  cuve en cuivre + combustible très enrichi : défaut à " + firstFault + " s, fusion=" + melted);
+        check(melted && !mgr.isAssembled("minecraft:overworld", CTRL), "cuve trop faible pour son combustible : fusion, structure détruite");
+        check(ReactorSimulator.equilibriumTemperatureC(0.2) < 150 && ReactorSimulator.equilibriumTemperatureC(1.0) > 250,
+                "le combustible naturel reste tiède, le très enrichi chauffe fort");
+
+        // La même cuve en acier supporte le même combustible.
+        Grid ok = vessel5(m("steel"));
+        for (int x = 1; x <= 3; x++) {
+            ok.set(x, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        }
+        StructureManager mgr2 = new StructureManager();
+        mgr2.assemble("minecraft:overworld", ok, CTRL);
+        PlantRuntime rt2 = new PlantRuntime(mgr2);
+        boolean any = false;
+        for (int t = 0; t < 1800; t++) {
+            rt2.step("minecraft:overworld", ok, 1.0);
+            any |= !rt2.drainIncidents().isEmpty();
+        }
+        check(!any && mgr2.isAssembled("minecraft:overworld", CTRL), "cuve en acier : aucun incident");
+
+        // Fuite : un pressuriseur en béton (40 bar) ne tient pas la consigne par défaut (60 bar).
+        Grid leak = twoStructures(Cell.pipe(m("steel")));
+        for (int y = 0; y <= 3; y++) {
+            for (int z = 1; z <= 3; z++) {
+                for (int x = 8; x <= 10; x++) {
+                    if (leak.cells.get(new Vec3i(x, y, z)) != null && leak.cells.get(new Vec3i(x, y, z)).type() == Cell.Type.WALL) {
+                        leak.set(x, y, z, Cell.wall(m("concrete")));
+                    }
+                }
+            }
+        }
+        StructureManager mgr3 = new StructureManager();
+        mgr3.assemble("minecraft:overworld", leak, CTRL);
+        mgr3.assemble("minecraft:overworld", leak, new Vec3i(9, 0, 2));
+        PlantRuntime rt3 = new PlantRuntime(mgr3);
+        rt3.step("minecraft:overworld", leak, 1.0);
+        check(rt3.drainIncidents().stream().anyMatch(i -> i.type() == PlantRuntime.IncidentType.LEAK),
+                "pressuriseur en béton : le circuit cède, fuite signalée");
+    }
+
+    private static void pumps() {
+        Grid none = twoStructures(Cell.pipe(m("steel")));
+        Grid two = twoStructures(Cell.pipe(m("steel")));
+        two.set(5, 2, 2, Cell.pump(m("steel")));
+        two.set(7, 2, 2, Cell.pump(m("steel")));
+        check(PipeScanner.scan(two, new Vec3i(4, 2, 2)).pumps().size() == 2, "le scanner compte les pompes en marche");
+        var c = PlantBuilder.build(two, detectAll(two)).graph().circuits().get(0);
+        check(c.pumps() == 2, "chaque pompe compte une fois (" + c.pumps() + ")");
+        double without = hotAfterAnHour(none);
+        double with = hotAfterAnHour(two);
+        System.out.println("  cœur après 1 h : sans pompe " + without + " °C, avec 2 pompes " + with + " °C");
+        check(with > without + 20, "les pompes transportent bien plus de chaleur que la circulation naturelle (la cuve se limite d'elle-même)");
+        // Une pompe arrêtée (Forge la voit comme un simple tuyau) ne change rien.
+        check(Math.abs(hotAfterAnHour(twoStructures(Cell.pipe(m("steel")))) - without) < 1e-9, "pompe arrêtée = tuyau");
+        // Commande manuelle : débit nul malgré les pompes.
+        var structures = detectAll(two);
+        PlantSimulator sim = new PlantSimulator(PlantBuilder.build(two, structures).graph());
+        String id = PlantBuilder.id(structures.get(0).binding());
+        sim.setFlow(id, 0, 0.0);
+        sim.step(1.0);
+        check(sim.read(id).temperatureC() >= PlantSimulator.AMBIENT_C, "la commande manuelle prime sur les pompes");
+    }
+
+    private static void safetyAndSave() {
+        StructureStats steel = StructureStats.of(m("steel"));
+        // Sans sécurité, une consigne proche de la limite du tuyau laisse la cuve monter ; avec, les barres tombent.
+        CircuitGraph g = pwr(m("copper"));   // tuyaux en cuivre : 60 bar max
+        PlantSimulator guarded = new PlantSimulator(g);
+        guarded.setSetpoint("P", 58);        // au-delà de 90 % de 60 bar
+        guarded.addReactor("R", new ReactorSimulator(steel, 8, 10));
+        guarded.setRods("R", 0.0);
+        guarded.setAutoScram("R", true);
+        plantRun(guarded, 10);
+        check(guarded.scrammed("R"), "pression proche de la limite : arrêt d'urgence automatique");
+        check(!new PlantSimulator(pwr(m("steel"))).scrammed("R"), "pas d'arrêt sans raison");
+        check(throwsIllegalArgument(() -> guarded.setAutoScram("P", true)), "la sécurité ne s'applique qu'à une cuve");
+
+        // Sauvegarde / chargement : on repart d'où on s'était arrêté.
+        PlantSimulator a = new PlantSimulator(pwr(m("steel")));
+        ReactorSimulator ra = new ReactorSimulator(steel, 8, 10);
+        a.addReactor("R", ra);
+        a.setRods("R", 0.0);
+        plantRun(a, 1800);
+        var saveC = a.saveCircuits();
+        var saveR = ra.state();
+        PlantSimulator b = new PlantSimulator(pwr(m("steel")));
+        ReactorSimulator rb = new ReactorSimulator(steel, 8, 10);
+        b.addReactor("R", rb);
+        b.setRods("R", 0.0);
+        b.restoreCircuits(saveC);
+        rb.restore(saveR);
+        check(b.read("R").temperatureC() == a.read("R").temperatureC() && rb.burnup() == ra.burnup()
+                        && rb.temperatureC() == ra.temperatureC(),
+                "état restauré à l'identique (circuits et cuve)");
+        a.step(0.5);
+        b.step(0.5);
+        check(a.read("R").temperatureC() == b.read("R").temperatureC(), "la simulation reprend de façon identique");
+        check(throwsIllegalArgument(() -> b.restoreCircuits(java.util.List.of())), "topologie différente refusée");
+
+        // Persistance du registre : on sauvegarde les liaisons + l'état, on réassemble à neuf et on restaure.
+        Grid world = vessel5(m("steel"));
+        world.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
+        StructureManager first = new StructureManager();
+        first.assemble("minecraft:overworld", world, CTRL);
+        for (int i = 0; i < 600; i++) {
+            first.tick("minecraft:overworld", CTRL, 1.0, 20, 1.0);
+        }
+        var bindings = first.bindings();
+        var state = first.reactorState("minecraft:overworld", CTRL).orElseThrow();
+        StructureManager second = new StructureManager();
+        for (var binding : bindings) {
+            second.assemble(binding.dimension(), world, binding.controller());
+        }
+        second.restoreReactorState("minecraft:overworld", CTRL, state);
+        check(bindings.size() == 1 && second.isAssembled("minecraft:overworld", CTRL), "la structure est réassemblée au rechargement");
+        check(second.telemetry("minecraft:overworld", CTRL).orElseThrow().temperatureC()
+                        == first.telemetry("minecraft:overworld", CTRL).orElseThrow().temperatureC(),
+                "la température de la cuve est retrouvée après rechargement");
+        check(first.reactorState("minecraft:overworld", new Vec3i(9, 9, 9)).isEmpty(), "pas d'état pour une structure inconnue");
+    }
+
+    private static void turbines() {
+        StructureStats steel = StructureStats.of(m("steel"));
+        // Circuit à deux boucles + turbine sur le secondaire.
+        CircuitGraph g = pwr(m("steel"), 30).addNode("U", StructureKind.TURBINE, steel, 20)
+                .connect("SG", 1, "U", 0, m("steel"));
+        check(g.circuits().size() == 3 && g.circuits().stream().anyMatch(c -> c.contains("U", 0) && c.contains("C", 0)),
+                "la turbine rejoint le circuit secondaire");
+        PlantSimulator closed = new PlantSimulator(g);
+        closed.addReactor("R", new ReactorSimulator(steel, 16, 10));
+        closed.setRods("R", 0.0);
+        plantRun(closed, 3600);
+        check(closed.shaftKw("U") == 0, "vanne fermée : rien sur l'arbre");
+        double tempClosed = closed.read("U").temperatureC();
+
+        PlantSimulator running = new PlantSimulator(g);
+        running.addReactor("R", new ReactorSimulator(steel, 16, 10));
+        running.setRods("R", 0.0);
+        running.setValve("U", 1.0);
+        plantRun(running, 3600);
+        double shaft = running.shaftKw("U");
+        System.out.println("  turbine : " + shaft + " kW, secondaire " + running.read("U").temperatureC() + " °C");
+        check(running.read("U").temperatureC() <= tempClosed + 1e-9, "la turbine prélève de la chaleur au circuit");
+        check(shaft > 100, "turbine ouverte sur un circuit chaud : de la puissance sur l'arbre (" + shaft + " kW)");
+        double electric = new Alternator().electricKw(shaft);
+        check(shaft >= 0 && electric <= shaft && Math.abs(electric - shaft * 0.92) < 1e-9,
+                "l'alternateur perd un peu de puissance (" + shaft + " -> " + electric + " kW)");
+        check(throwsIllegalArgument(() -> new Alternator(1.5)), "rendement > 1 refusé");
+        check(throwsIllegalArgument(() -> running.setValve("R", 1.0)), "la vanne n'existe que sur une turbine");
+    }
+
+    private static void circuits() {
+        StructureStats steel = StructureStats.of(m("steel"));
+        // Deux circuits (primaire, secondaire), tous deux fermés ; la limite est celle du maillon faible.
+        CircuitGraph g = pwr(m("steel"));
+        var list = g.circuits();
+        check(list.size() == 3 && list.stream().allMatch(CircuitGraph.Circuit::closed),
+                "centrale à deux circuits + refroidissement : 3 circuits fermés (" + list.size() + ")");
+        CircuitGraph weak = pwr(m("copper"));
+        var primary = weak.circuits().stream().filter(c -> c.contains("R", 0)).findFirst().orElseThrow();
+        var secondary = weak.circuits().stream().filter(c -> c.contains("T", 0)).findFirst().orElseThrow();
+        check(primary.maxPressureBar() == m("copper").maxPressureBar() && primary.weakestPressure().equals("pipe:copper"),
+                "un tuyau en cuivre limite le circuit primaire à sa pression");
+        check(secondary.weakestPressure().equals("structure:T"),
+                "au refroidissement, la tour en béton est le maillon faible (" + secondary.maxPressureBar() + " bar)");
+        check(throwsIllegalArgument(() -> g.connect("R", 1, "P", 0, m("steel"))), "côté inexistant refusé");
+
+        // Fonctionnement normal : le primaire partage pression et chaleur, le secondaire reçoit par l'échangeur.
+        PlantSimulator plant = new PlantSimulator(pwr(m("steel")));
+        plant.addReactor("R", new ReactorSimulator(steel, 8, 10));
+        plant.setRods("R", 0.0);
+        plantRun(plant, 7200);
+        var rd = plant.read("R");
+        var pr = plant.read("P");
+        var sec = plant.read("C");
+        System.out.println("  primaire " + rd + " / secondaire " + sec);
+        check(rd.temperatureC() == pr.temperatureC() && rd.pressureBar() == pr.pressureBar(),
+                "cuve et pressuriseur reliés lisent la même pression et température");
+        check(rd.pressureBar() >= PlantSimulator.DEFAULT_SETPOINT_BAR, "le pressuriseur impose sa consigne");
+        check(rd.temperatureC() > sec.temperatureC() && sec.temperatureC() > PlantSimulator.AMBIENT_C + 5,
+                "la chaleur passe du primaire au secondaire");
+        check(plant.reactorStatus("R") == ReactorSimulator.Status.NORMAL && rd.status() == PlantSimulator.Status.NORMAL,
+                "fonctionnement normal sans incident");
+        check(plant.read("SG", 0).circuit() == rd.circuit() && plant.read("SG", 1).circuit() == sec.circuit(),
+                "l'échangeur appartient aux deux circuits, un par côté");
+
+        // Pression de consigne trop haute pour un tuyau en cuivre : rupture annoncée sur le bon maillon.
+        PlantSimulator frail = new PlantSimulator(pwr(m("copper")));
+        frail.setSetpoint("P", 100);
+        frail.step(0.5);
+        check(frail.read("R").status() == PlantSimulator.Status.OVERPRESSURE
+                        && frail.read("R").weakest().equals("pipe:copper"),
+                "consigne 100 bar sur tuyaux en cuivre : surpression, maillon faible = tuyau");
+        PlantSimulator sturdy = new PlantSimulator(pwr(m("steel")));
+        sturdy.setSetpoint("P", 100);
+        sturdy.step(0.5);
+        check(sturdy.read("R").status() == PlantSimulator.Status.NORMAL, "même consigne en acier : tient");
+
+        // Circuit ouvert : l'eau ne dépasse pas 100 °C et se perd en vapeur.
+        CircuitGraph openGraph = new CircuitGraph()
+                .addNode("R", StructureKind.REACTOR_VESSEL, steel, 27)
+                .vent("R", 0, m("steel"));
+        PlantSimulator open = new PlantSimulator(openGraph);
+        open.addReactor("R", new ReactorSimulator(steel, 8, 10));
+        open.setRods("R", 0.0);
+        check(!open.circuits().get(0).closed(), "tuyau à l'air libre : circuit ouvert");
+        plantRun(open, 3600);
+        var o = open.read("R");
+        check(o.temperatureC() <= 100.0 && o.pressureBar() == 1.0 && o.fluidFraction() < 1.0,
+                "circuit ouvert : 100 °C max, 1 bar, fluide perdu (" + o.fluidFraction() + ")");
+
+        // Sans pompe, la cuve n'est plus refroidie.
+        PlantSimulator dry = new PlantSimulator(pwr(m("steel")));
+        dry.addReactor("R", new ReactorSimulator(steel, 8, 10));
+        dry.setRods("R", 0.0);
+        dry.setFlow("R", 0, 0.0);
+        plantRun(dry, 3600);
+        check(dry.reactorStatus("R") != ReactorSimulator.Status.NORMAL, "pompes arrêtées : incident (" + dry.reactorStatus("R") + ")");
+
+        // Eau bouillante : un seul circuit fermé sans pressuriseur, pression = vapeur saturante.
+        CircuitGraph bwr = new CircuitGraph()
+                .addNode("R", StructureKind.REACTOR_VESSEL, steel, 27)
+                .addNode("C", StructureKind.CONDENSER, StructureStats.of(m("brass")), 27)
+                .addNode("T", StructureKind.COOLING_TOWER, StructureStats.of(m("concrete")), 100)
+                .connect("R", 0, "C", 0, m("steel"))
+                .connect("C", 1, "T", 0, m("steel"));
+        PlantSimulator b = new PlantSimulator(bwr);
+        b.addReactor("R", new ReactorSimulator(steel, 8, 10));
+        b.setRods("R", 0.0);
+        plantRun(b, 3600);
+        double t = b.read("R").temperatureC();
+        check(bwr.circuits().size() == 2 && Math.abs(b.read("C").pressureBar() - Math.max(1, Math.pow(t / 100, 4))) < 1e-9,
+                "BWR : circuit de vapeur + refroidissement, pression = saturation (" + t + " °C)");
     }
 
     private static ReactorSimulator.Status run(ReactorSimulator sim, double rod, double flow, double coolantC, int seconds) {

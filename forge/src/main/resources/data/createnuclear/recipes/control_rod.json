@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "S",
+    "L",
+    "S"
+  ],
+  "key": {
+    "S": {
+      "item": "createnuclear:steel_ingot"
+    },
+    "L": {
+      "item": "createnuclear:lead_ingot"
+    }
+  },
+  "result": {
+    "item": "createnuclear:control_rod",
+    "count": 1
+  }
+}

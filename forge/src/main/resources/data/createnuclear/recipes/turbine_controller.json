@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ECE",
+    "RSR",
+    "BXB"
+  ],
+  "key": {
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "createnuclear:steel_casing"
+    },
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "X": {
+      "item": "create:propeller"
+    }
+  },
+  "result": {
+    "item": "createnuclear:turbine_controller",
+    "count": 1
+  }
+}

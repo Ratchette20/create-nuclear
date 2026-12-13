@@ -3,6 +3,7 @@ package io.github.ratchette20.createnuclear.world;
 import io.github.ratchette20.createnuclear.CreateNuclear;
 import io.github.ratchette20.createnuclear.block.ControlRodBlock;
 import io.github.ratchette20.createnuclear.block.FuelChannelBlock;
+import io.github.ratchette20.createnuclear.block.NuclearMachineBlock;
 import io.github.ratchette20.createnuclear.core.multiblock.Cell;
 import io.github.ratchette20.createnuclear.core.multiblock.InternalKind;
 import io.github.ratchette20.createnuclear.core.multiblock.Vec3i;
@@ -70,12 +71,28 @@ public final class McWorldView implements WorldView {
             return Cell.wall(material);
         }
         return switch (name) {
-            case "fuel_channel" -> Cell.internal(InternalKind.FUEL_CHANNEL, state.getValue(FuelChannelBlock.LOADED) ? 1.0 : 0.0);
+            case "fuel_channel" -> Cell.internal(InternalKind.FUEL_CHANNEL, FuelChannelBlock.tierOf(state).enrichment());
             case "control_rod" -> Cell.internal(InternalKind.CONTROL_ROD,
                     state.getValue(ControlRodBlock.INSERTION) / (double) ControlRodBlock.MAX_INSERTION);
             case "graphite_moderator" -> Cell.internal(InternalKind.MODERATOR);
             case "neutron_reflector" -> Cell.internal(InternalKind.REFLECTOR);
-            default -> Cell.OTHER;
+            // Pompe en marche si alimentée (sinon simple tuyau) ; vanne fermée si alimentée (coupe le réseau).
+            case "pump" -> state.getValue(NuclearMachineBlock.POWERED)
+                    ? Cell.pump(MATERIALS.get("steel").orElseThrow()) : Cell.pipe(MATERIALS.get("steel").orElseThrow());
+            case "valve" -> state.getValue(NuclearMachineBlock.POWERED)
+                    ? Cell.OTHER : Cell.pipe(MATERIALS.get("steel").orElseThrow());
+            default -> pipeCell(name);
         };
+    }
+
+    /** Tuyaux : pipe_<matériau> ; vent_pipe est un tuyau ouvert à l'air libre (acier, la pression n'y compte pas). */
+    private static Cell pipeCell(String name) {
+        if (name.equals("vent_pipe")) {
+            return Cell.vent(MATERIALS.get("steel").orElseThrow());
+        }
+        if (name.startsWith("pipe_")) {
+            return MATERIALS.get(name.substring("pipe_".length())).map(Cell::pipe).orElse(Cell.OTHER);
+        }
+        return Cell.OTHER;
     }
 }

@@ -19,6 +19,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ponder_data  # noqa: E402  (schémas et textes Ponder)
+import recipes_data  # noqa: E402  (recettes et génération des minerais)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "forge", "src", "main", "resources")
 ASSETS = os.path.join(ROOT, "assets", "createnuclear")
@@ -53,6 +54,13 @@ PANE_DK = (30, 90, 150)
 URANIUM = (150, 214, 74)
 URANIUM_LT = (208, 244, 128)
 URANIUM_DK = (72, 118, 40)
+# Pastilles par niveau : naturel (olive terne), enrichi (vert), très enrichi (turquoise lumineux)
+PELLET = {1: ((142, 158, 84), (180, 192, 118), (84, 96, 48)),
+          2: (URANIUM, URANIUM_LT, URANIUM_DK),
+          3: ((96, 236, 196), (170, 252, 226), (40, 150, 126))}
+TIER_LABEL = {0: "empty", 1: "natural", 2: "low", 3: "high"}
+TIER_FR = {1: "naturel", 2: "enrichi", 3: "très enrichi"}
+TIER_EN = {1: "Natural", 2: "Enriched", 3: "Highly Enriched"}
 WATER = (74, 128, 148)
 WATER_DK = (44, 84, 104)
 WATER_LT = (122, 176, 190)
@@ -248,6 +256,7 @@ WALL_BLOCKS = {
     "steam_generator_controller": "steel",
     "condenser_controller": "steel",
     "cooling_tower_controller": "steel",
+    "turbine_controller": "steel",
 }
 
 # --------------------------------------------------------------- contrôleurs ---
@@ -257,6 +266,7 @@ PLATE_BY_KIND = {                     # plaque d'identification : la couleur dit
     "steam_generator": (226, 228, 220),
     "condenser": WATER_LT,
     "cooling_tower": CONCRETE_LT,
+    "turbine": (232, 168, 64),
 }
 CREAM = (226, 218, 188)
 
@@ -384,9 +394,11 @@ CONSOLES = [
 
 # ------------------------------------------------------------ internes de cuve ---
 
-def fuel_channel_side(loaded):
+def fuel_channel_side(tier):
     """Emplacement de combustible : un fourreau d'acier, vide (fentes sombres) ou chargé (crayons verts)."""
-    t = Tex(30 if loaded else 36)
+    loaded = tier > 0
+    base, lt, dk = PELLET[tier] if loaded else (None, None, None)
+    t = Tex(30 + tier if loaded else 36)
     t.fill_noise((46, 52, 44) if loaded else (40, 44, 42), 0.05)
     for x0 in (2, 6, 10):
         for y in range(16):
@@ -397,8 +409,8 @@ def fuel_channel_side(loaded):
         if loaded:                                    # pastilles de combustible
             for y in range(2, 14):
                 if y % 3 != 0:
-                    t.px(x0, y, URANIUM_LT if y % 2 else URANIUM)
-                    t.px(x0 + 1, y, URANIUM_DK)
+                    t.px(x0, y, lt if y % 2 else base)
+                    t.px(x0 + 1, y, dk)
     for x in range(16):                               # grilles d'espacement
         for y in (0, 1, 7, 8, 14, 15):
             t.px(x, y, STEEL_DK if y in (1, 8, 15) else STEEL)
@@ -409,8 +421,10 @@ def fuel_channel_side(loaded):
     return t
 
 
-def fuel_channel_top(loaded):
-    t = Tex(31 if loaded else 37)
+def fuel_channel_top(tier):
+    loaded = tier > 0
+    base, lt, dk = PELLET[tier] if loaded else (None, None, None)
+    t = Tex(31 + tier if loaded else 37)
     t.fill_noise(STEEL_DK, 0.05)
     for cx in range(4):
         for cy in range(4):
@@ -418,9 +432,9 @@ def fuel_channel_top(loaded):
             t.rect(x, y, x + 3, y + 3, STEEL_DK)
             t.rect(x, y, x + 3, y, OUTLINE); t.rect(x, y, x, y + 3, OUTLINE)
             if loaded:
-                t.rect(x + 1, y + 1, x + 2, y + 2, URANIUM)
-                t.px(x + 1, y + 1, URANIUM_LT)
-                t.px(x + 2, y + 2, URANIUM_DK)
+                t.rect(x + 1, y + 1, x + 2, y + 2, base)
+                t.px(x + 1, y + 1, lt)
+                t.px(x + 2, y + 2, dk)
             else:
                 t.rect(x + 1, y + 1, x + 2, y + 2, GLASS_DK)
     return t
@@ -564,7 +578,7 @@ def item_network_relay(encoded):
     return t
 
 
-def item_fuel_assembly():
+def item_fuel_assembly(tier):
     """Assemblage de combustible : un faisceau de crayons à pastilles vertes entre deux embouts de laiton."""
     t = ItemTex()
     for x0 in (3, 6, 9):
@@ -572,10 +586,127 @@ def item_fuel_assembly():
         t.rect(x0 + 1, 3, x0 + 1, 13, STEEL_DK)
         for y in range(5, 12):
             if y % 3 != 0:
-                t.set(x0, y, URANIUM_LT if y % 2 else URANIUM)
-                t.set(x0 + 1, y, URANIUM_DK)
+                t.set(x0, y, PELLET[tier][1] if y % 2 else PELLET[tier][0])
+                t.set(x0 + 1, y, PELLET[tier][2])
         t.rect(x0, 2, x0 + 1, 2, BRASS_LT); t.rect(x0, 14, x0 + 1, 14, BRASS_DK)
     t.rect(2, 8, 11, 8, STEEL_DK); t.rect(2, 9, 11, 9, STEEL)
+    return t
+
+
+
+# ----------------------------------------------------------------- tuyaux ---
+PIPE_PALETTES = {"copper": (COPPER, COPPER_LT, COPPER_DK), "brass": (BRASS, BRASS_LT, BRASS_DK),
+                 "steel": ((66, 68, 74), IRON_LT, IRON_DK), "lead": (LEAD, LEAD_LT, LEAD_DK)}
+
+
+def pipe_tex(material, seed):
+    """Tuyau : tôle du matériau avec un collier de laiton au milieu (visible sur les bras et le noyau)."""
+    base, light, dark = PIPE_PALETTES[material]
+    t = Tex(seed)
+    t.plate(base, light, dark, amp=0.05)
+    t.rect(0, 6, 15, 9, shade(dark, 0.9))
+    t.rect(0, 6, 15, 6, BRASS_LT); t.rect(0, 7, 15, 8, BRASS); t.rect(0, 9, 15, 9, BRASS_DK)
+    for x in (2, 6, 10, 13):
+        t.px(x, 7, BRASS_LT); t.px(x, 8, BRASS_DK)
+    return t
+
+
+def machine_tex(light, seed, accent):
+    """Pompe / vanne : tôle d'acier, grande bague de laiton et voyant coloré au centre."""
+    t = Tex(seed)
+    t.plate((66, 68, 74), IRON_LT, IRON_DK, amp=0.05)
+    t.rect(1, 1, 14, 14, shade((66, 68, 74), 0.9))
+    t.rect(2, 2, 13, 3, BRASS); t.rect(2, 12, 13, 13, BRASS_DK)
+    t.rect(2, 2, 3, 13, BRASS); t.rect(12, 2, 13, 13, BRASS_DK)
+    t.rect(5, 5, 10, 10, accent)
+    t.rect(6, 6, 9, 9, light)
+    return t
+
+
+def machine_core(name_tex, lo, hi):
+    box = {"from": [lo] * 3, "to": [hi] * 3,
+           "faces": {d: {"texture": "#pipe"} for d in ("north", "south", "east", "west", "up", "down")}}
+    tex = {"pipe": f"{MOD}:block/{name_tex}", "particle": f"{MOD}:block/{name_tex}"}
+    return {"parent": "minecraft:block/block", "textures": tex, "elements": [box]}
+
+
+def pipe_models(name):
+    """Noyau 6x6x6, bras vers le nord, forme droite pour l'objet. Texture : block/<name>."""
+    tex = {"pipe": f"{MOD}:block/{name}", "particle": f"{MOD}:block/{name}"}
+
+    def box(frm, to):
+        faces = {d: {"texture": "#pipe"} for d in ("north", "south", "east", "west", "up", "down")}
+        return {"from": frm, "to": to, "faces": faces}
+    return (
+        {"parent": "minecraft:block/block", "textures": tex, "elements": [box([5, 5, 5], [11, 11, 11])]},
+        {"parent": "minecraft:block/block", "textures": tex, "elements": [box([5, 5, 0], [11, 11, 5])]},
+        {"parent": "minecraft:block/block", "textures": tex, "elements": [box([5, 5, 0], [11, 11, 16])]},
+    )
+
+
+# ------------------------------------------------------------- ressources ---
+STONE = (126, 126, 122)
+DEEPSLATE = (68, 68, 74)
+YELLOWCAKE = (232, 204, 62)
+
+
+def ore_tex(base, fleck, seed):
+    """Minerai : pierre bruitée avec des amas de filons colorés."""
+    t = Tex(seed)
+    t.fill_noise(base, 0.06)
+    for _ in range(5):
+        cx, cy = t.rng.randrange(2, 14), t.rng.randrange(2, 14)
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (1, 1), (-1, 0)):
+            if t.rng.random() < 0.8:
+                t.px(cx + dx, cy + dy, fleck[t.rng.randrange(len(fleck))])
+    for x in range(16):
+        t.px(x, 0, shade(base, 0.82)); t.px(x, 15, shade(base, 0.82))
+    for y in range(16):
+        t.px(0, y, shade(base, 0.82)); t.px(15, y, shade(base, 0.82))
+    return t
+
+
+URANIUM_FLECKS = [URANIUM, URANIUM_LT, URANIUM_DK]
+LEAD_FLECKS = [(150, 160, 176), (112, 122, 138), (176, 184, 196)]
+
+
+def item_chunk(base, light, dark):
+    """Morceau de minerai brut : bloc irrégulier à facettes."""
+    t = ItemTex()
+    for (x0, y0, x1, y1) in ((4, 6, 11, 11), (5, 4, 10, 12), (3, 7, 12, 10)):
+        t.rect(x0, y0, x1, y1, base)
+    t.rect(5, 4, 8, 5, light); t.rect(4, 6, 6, 7, light)
+    t.rect(9, 9, 11, 11, dark); t.rect(8, 11, 10, 12, dark); t.rect(11, 7, 12, 9, dark)
+    t.set(7, 8, light); t.set(9, 6, dark)
+    return t
+
+
+def item_pile(base, light, dark):
+    """Petit tas de poudre ou de gravillons."""
+    t = ItemTex()
+    rows = ((7, 8, 9), (6, 7, 8, 9, 10), (4, 5, 6, 7, 8, 9, 10, 11), (3, 4, 5, 6, 7, 8, 9, 10, 11, 12))
+    for i, xs in enumerate(rows):
+        for x in xs:
+            t.set(x, 5 + i * 2, base); t.set(x, 6 + i * 2, base)
+    for x in (6, 7, 8): t.set(x, 7, light)
+    for x in (5, 6): t.set(x, 9, light)
+    for x in (9, 10, 11, 12): t.set(x, 12, dark)
+    for x in (4, 5, 6, 7, 8, 9, 10, 11): t.set(x, 13, dark)
+    return t
+
+
+def item_ingot(base, light, dark):
+    t = ItemTex()
+    t.rect(3, 6, 12, 10, base)
+    t.rect(4, 5, 11, 5, light); t.rect(3, 6, 12, 6, light)
+    t.rect(3, 10, 12, 10, dark); t.rect(12, 7, 12, 9, dark)
+    t.erase(3, 5, 3, 5); t.erase(12, 5, 12, 5)
+    t.set(4, 7, light); t.set(5, 7, light)
+    return t
+
+
+def item_yellowcake():
+    t = item_pile(YELLOWCAKE, (248, 232, 128), (168, 140, 36))
     return t
 
 
@@ -583,10 +714,32 @@ ITEMS = [   # (nom, fonction, français, anglais)
     ("assembly_wrench", item_assembly_wrench, "Clé d'assemblage", "Assembly Wrench"),
     ("network_relay_blank", lambda: item_network_relay(False), "Relais réseau vierge", "Blank Network Relay"),
     ("network_relay", lambda: item_network_relay(True), "Relais réseau", "Network Relay"),
-    ("fuel_assembly", item_fuel_assembly, "Assemblage de combustible", "Fuel Assembly"),
+    ("raw_uranium", lambda: item_chunk((120, 168, 70), URANIUM_LT, (64, 98, 38)), "Uranium brut", "Raw Uranium"),
+    ("crushed_uranium", lambda: item_pile((110, 150, 64), URANIUM_LT, (56, 84, 34)), "Uranium concassé", "Crushed Uranium"),
+    ("yellowcake", item_yellowcake, "Yellowcake", "Yellowcake"),
+    ("raw_lead", lambda: item_chunk(LEAD_LT, (168, 178, 192), LEAD_DK), "Plomb brut", "Raw Lead"),
+    ("lead_ingot", lambda: item_ingot(LEAD, LEAD_LT, LEAD_DK), "Lingot de plomb", "Lead Ingot"),
+    ("steel_ingot", lambda: item_ingot(STEEL, STEEL_LT, STEEL_DK), "Lingot d'acier", "Steel Ingot"),
+    ("fuel_assembly_natural", lambda: item_fuel_assembly(1), "Assemblage de combustible naturel", "Natural Fuel Assembly"),
+    ("fuel_assembly_low", lambda: item_fuel_assembly(2), "Assemblage de combustible enrichi", "Enriched Fuel Assembly"),
+    ("fuel_assembly_high", lambda: item_fuel_assembly(3), "Assemblage de combustible très enrichi", "Highly Enriched Fuel Assembly"),
 ]
 
+SIMPLE_ITEMS = {"raw_uranium", "crushed_uranium", "yellowcake", "raw_lead", "lead_ingot", "steel_ingot"}
+
 MESSAGES_FR = {
+    "message.createnuclear.meltdown": "Fusion du cœur en %s, %s, %s !",
+    "message.createnuclear.console.inserted": "Relais réseau inséré dans le pupitre",
+    "message.createnuclear.console.removed": "Relais réseau retiré",
+    "message.createnuclear.console.has_relay": "Ce pupitre contient déjà un relais (accroupi, main vide : le reprendre)",
+    "message.createnuclear.console.no_relay": "Aucun relais dans ce pupitre",
+    "message.createnuclear.console.signal_lost": "Signal perdu : la structure n'est plus assemblée",
+    "message.createnuclear.console.header": "— %s —",
+    "message.createnuclear.console.temperature": "Température : %s °C",
+    "message.createnuclear.console.pressure": "Pression : %s bar",
+    "message.createnuclear.console.power": "Puissance thermique : %s MW",
+    "message.createnuclear.console.status": "État : %s",
+    "message.createnuclear.console.fluid": "Fluide : %s (%s mB)",
     "message.createnuclear.assembly.success": "Structure assemblée : %s (volume intérieur %s)",
     "message.createnuclear.assembly.relay_encoded": "Relais réseau encodé",
     "message.createnuclear.assembly.no_blank_relay": "Aucun relais vierge : la structure est assemblée mais rien n'a été encodé",
@@ -597,12 +750,24 @@ MESSAGES_FR = {
     "message.createnuclear.assembly.incomplete_shell": "Coque incomplète ou bloc en trop en %s, %s, %s",
     "message.createnuclear.assembly.interior_blocked": "Bloc interdit à l'intérieur en %s, %s, %s",
     "message.createnuclear.assembly.internals_not_allowed": "Composants de cuve interdits dans cette structure (%s, %s, %s)",
-    "message.createnuclear.control_rod": "Grappe insérée à %s %%",
+    "message.createnuclear.control_rod": "Grappe insérée à %s %% (signal Redstone : 0 = insérée, 15 = retirée)",
     "tooltip.createnuclear.relay.bound": "Lié à : %s",
     "tooltip.createnuclear.relay.position": "%s en %s, %s, %s",
     "tooltip.createnuclear.relay.blank": "Utiliser la clé d'assemblage sur une structure pour l'encoder",
 }
 MESSAGES_EN = {
+    "message.createnuclear.meltdown": "Core meltdown at %s, %s, %s!",
+    "message.createnuclear.console.inserted": "Network relay inserted into the console",
+    "message.createnuclear.console.removed": "Network relay removed",
+    "message.createnuclear.console.has_relay": "This console already holds a relay (sneak with an empty hand to take it)",
+    "message.createnuclear.console.no_relay": "No relay in this console",
+    "message.createnuclear.console.signal_lost": "Signal lost: the structure is no longer assembled",
+    "message.createnuclear.console.header": "— %s —",
+    "message.createnuclear.console.temperature": "Temperature: %s °C",
+    "message.createnuclear.console.pressure": "Pressure: %s bar",
+    "message.createnuclear.console.power": "Thermal power: %s MW",
+    "message.createnuclear.console.status": "Status: %s",
+    "message.createnuclear.console.fluid": "Fluid: %s (%s mB)",
     "message.createnuclear.assembly.success": "Structure assembled: %s (interior volume %s)",
     "message.createnuclear.assembly.relay_encoded": "Network relay encoded",
     "message.createnuclear.assembly.no_blank_relay": "No blank relay: the structure is assembled but nothing was encoded",
@@ -613,7 +778,7 @@ MESSAGES_EN = {
     "message.createnuclear.assembly.incomplete_shell": "Incomplete shell or extra block at %s, %s, %s",
     "message.createnuclear.assembly.interior_blocked": "Forbidden block inside at %s, %s, %s",
     "message.createnuclear.assembly.internals_not_allowed": "Vessel internals not allowed in this structure (%s, %s, %s)",
-    "message.createnuclear.control_rod": "Control rod inserted at %s %%",
+    "message.createnuclear.control_rod": "Control rod inserted at %s %% (Redstone signal: 0 = inserted, 15 = withdrawn)",
     "tooltip.createnuclear.relay.bound": "Linked to: %s",
     "tooltip.createnuclear.relay.position": "%s at %s, %s, %s",
     "tooltip.createnuclear.relay.blank": "Use the assembly wrench on a structure to encode it",
@@ -623,10 +788,10 @@ MESSAGES_EN = {
 # ------------------------------------------------------------------ catalogue ---
 KIND_FR = {"reactor_vessel": "Cuve du réacteur", "pressurizer": "Pressuriseur",
            "steam_generator": "Générateur de vapeur", "condenser": "Condenseur",
-           "cooling_tower": "Tour aéroréfrigérante"}
+           "cooling_tower": "Tour aéroréfrigérante", "turbine": "Turbine"}
 KIND_EN = {"reactor_vessel": "Reactor Vessel", "pressurizer": "Pressurizer",
            "steam_generator": "Steam Generator", "condenser": "Condenser",
-           "cooling_tower": "Cooling Tower"}
+           "cooling_tower": "Cooling Tower", "turbine": "Turbine"}
 MAT_FR = {"copper": "cuivre", "brass": "laiton", "steel": "acier", "lead": "plomb", "concrete": "béton"}
 MAT_EN = {"copper": "Copper", "brass": "Brass", "steel": "Steel", "lead": "Lead", "concrete": "Concrete"}
 
@@ -644,6 +809,24 @@ def write_loot(name):
         "pools": [{"rolls": 1.0, "bonus_rolls": 0.0,
                    "entries": [{"type": "minecraft:item", "name": f"{MOD}:{name}"}],
                    "conditions": [{"condition": "minecraft:survives_explosion"}]}]})
+
+
+ORE_DROPS = {"uranium_ore": "raw_uranium", "deepslate_uranium_ore": "raw_uranium",
+             "lead_ore": "raw_lead", "deepslate_lead_ore": "raw_lead"}
+
+
+def write_ore_loot(name):
+    """Minerai : lui-même avec Toucher de soie, sinon le minerai brut (Fortune compte)."""
+    write_json(f"{DATA}/{MOD}/loot_tables/blocks/{name}.json", {
+        "type": "minecraft:block",
+        "pools": [{"rolls": 1.0, "bonus_rolls": 0.0, "entries": [{
+            "type": "minecraft:alternatives", "children": [
+                {"type": "minecraft:item", "name": f"{MOD}:{name}", "conditions": [{
+                    "condition": "minecraft:match_tool",
+                    "predicate": {"enchantments": [{"enchantment": "minecraft:silk_touch", "levels": {"min": 1}}]}}]},
+                {"type": "minecraft:item", "name": f"{MOD}:{ORE_DROPS[name]}", "functions": [
+                    {"function": "minecraft:apply_bonus", "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"},
+                    {"function": "minecraft:explosion_decay"}]}]}]}]})
 
 
 def console_model(variant):
@@ -727,15 +910,33 @@ def main():
     fluid_port().save("fluid_port")
     blocks.append(("fluid_port", "all", 5.0, "Port de fluide", "Fluid Port"))
 
-    for loaded in (False, True):
-        label = "loaded" if loaded else "empty"
-        fuel_channel_side(loaded).save(f"fuel_channel_{label}_side")
-        fuel_channel_top(loaded).save(f"fuel_channel_{label}_top")
+    for tier, label in TIER_LABEL.items():
+        fuel_channel_side(tier).save(f"fuel_channel_{label}_side")
+        fuel_channel_top(tier).save(f"fuel_channel_{label}_top")
     blocks.append(("fuel_channel", "fuel_channel", 4.0, "Emplacement de combustible", "Fuel Channel"))
     control_rod_side().save("control_rod_side")
     for level in range(5):
         control_rod_top(level).save(f"control_rod_top_{level}")
     blocks.append(("control_rod", "control_rod", 4.0, "Grappe de contrôle", "Control Rod"))
+    for oname, base, flecks, seed, nfr, nen in (
+            ("uranium_ore", STONE, URANIUM_FLECKS, 200, "Minerai d'uranium", "Uranium Ore"),
+            ("deepslate_uranium_ore", DEEPSLATE, URANIUM_FLECKS, 201, "Minerai d'uranium des abîmes", "Deepslate Uranium Ore"),
+            ("lead_ore", STONE, LEAD_FLECKS, 202, "Minerai de plomb", "Lead Ore"),
+            ("deepslate_lead_ore", DEEPSLATE, LEAD_FLECKS, 203, "Minerai de plomb des abîmes", "Deepslate Lead Ore")):
+        ore_tex(base, flecks, seed).save(oname)
+        blocks.append((oname, "all", 3.0, nfr, nen))
+    for i, (pm, nfr, nen) in enumerate((("copper", "cuivre", "Copper"), ("brass", "laiton", "Brass"),
+                                         ("steel", "acier", "Steel"), ("lead", "plomb", "Lead"))):
+        pipe_tex(pm, 300 + i).save(f"pipe_{pm}")
+        blocks.append((f"pipe_{pm}", "pipe", 3.0, f"Tuyau en {nfr}", f"{nen} Pipe"))
+    machine_tex((150, 150, 150), 320, (40, 40, 44)).save("pump_off")
+    machine_tex(URANIUM_LT, 321, URANIUM_DK).save("pump_on")
+    machine_tex(URANIUM_LT, 322, (60, 90, 40)).save("valve_open")
+    machine_tex((240, 90, 70), 323, (120, 30, 24)).save("valve_closed")
+    blocks.append(("pump", "machine", 4.0, "Pompe", "Pump"))
+    blocks.append(("valve", "machine", 4.0, "Vanne", "Valve"))
+    pipe_tex("steel", 310).save("vent_pipe")
+    blocks.append(("vent_pipe", "pipe", 3.0, "Tuyau d'évacuation", "Vent Pipe"))
     graphite_moderator().save("graphite_moderator")
     blocks.append(("graphite_moderator", "all", 3.0, "Modérateur en graphite", "Graphite Moderator"))
     neutron_reflector().save("neutron_reflector")
@@ -756,15 +957,37 @@ def main():
                 for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
             write_json(f"{ASSETS}/models/block/{name}.json", console_model(model.split(":")[1]))
         elif model == "fuel_channel":
-            for label in ("empty", "loaded"):
+            for label in TIER_LABEL.values():
                 write_json(f"{ASSETS}/models/block/fuel_channel_{label}.json",
                            {"parent": "minecraft:block/cube_column",
                             "textures": {"end": f"{MOD}:block/fuel_channel_{label}_top",
                                          "side": f"{MOD}:block/fuel_channel_{label}_side"}})
             write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
-                "loaded=false": {"model": f"{MOD}:block/fuel_channel_empty"},
-                "loaded=true": {"model": f"{MOD}:block/fuel_channel_loaded"}}})
+                f"tier={tier}": {"model": f"{MOD}:block/fuel_channel_{label}"} for tier, label in TIER_LABEL.items()}})
             item_parent = f"{MOD}:block/fuel_channel_empty"
+        elif model == "machine":
+            off, on, size = ("pump_off", "pump_on", (3, 13)) if name == "pump" else ("valve_open", "valve_closed", (4, 12))
+            write_json(f"{ASSETS}/models/block/{name}_idle.json", machine_core(off, *size))
+            write_json(f"{ASSETS}/models/block/{name}_active.json", machine_core(on, *size))
+            rotations = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270},
+                         "up": {"x": 270}, "down": {"x": 90}}
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"multipart": [
+                {"when": {"powered": "false"}, "apply": {"model": f"{MOD}:block/{name}_idle"}},
+                {"when": {"powered": "true"}, "apply": {"model": f"{MOD}:block/{name}_active"}}] + [
+                {"when": {d: "true"}, "apply": {"model": f"{MOD}:block/pipe_steel_arm", **rot}} for d, rot in rotations.items()]})
+            item_parent = f"{MOD}:block/{name}_idle"
+        elif model == "pipe":
+            core, arm, straight = pipe_models(name)
+            write_json(f"{ASSETS}/models/block/{name}_core.json", core)
+            write_json(f"{ASSETS}/models/block/{name}_arm.json", arm)
+            write_json(f"{ASSETS}/models/block/{name}_inventory.json", straight)
+            arm_model = f"{MOD}:block/{name}_arm"
+            rotations = {"north": {}, "east": {"y": 90}, "south": {"y": 180}, "west": {"y": 270},
+                         "up": {"x": 270}, "down": {"x": 90}}
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"multipart": [
+                {"apply": {"model": f"{MOD}:block/{name}_core"}}] + [
+                {"when": {d: "true"}, "apply": {"model": arm_model, **rot}} for d, rot in rotations.items()]})
+            item_parent = f"{MOD}:block/{name}_inventory"
         elif model == "control_rod":
             for level in range(5):
                 write_json(f"{ASSETS}/models/block/control_rod_{level}.json",
@@ -779,7 +1002,7 @@ def main():
             write_json(f"{ASSETS}/models/block/{name}.json",
                        {"parent": "minecraft:block/cube_all", "textures": {"all": f"{MOD}:block/{name}"}})
         write_json(f"{ASSETS}/models/item/{name}.json", {"parent": item_parent})
-        write_loot(name)
+        write_ore_loot(name) if name in ORE_DROPS else write_loot(name)
 
     for name, fn, nfr, nen in ITEMS:
         fn().save(name)
@@ -794,6 +1017,18 @@ def main():
             ident = (spec if isinstance(spec, str) else spec[0]).split(":")[1]
             assert ident in known, f"schéma Ponder {name} : bloc inconnu {ident}"
     ponder_data.write_all(ASSETS)
+    # Recettes : tout objet du mod cité doit exister (bloc ou objet).
+    known_all = known | {i[0] for i in ITEMS}
+    for rname, body in recipes_data.recipes().items():
+        if body["type"] == f"{MOD}:relay_duplication":
+            continue   # recette à code : aucun ingrédient à vérifier
+        refs = [v["item"] for v in body.get("key", {}).values()] + [i["item"] for i in body.get("ingredients", [])]
+        refs += [body["result"]["item"]] if isinstance(body.get("result"), dict) else [body["result"]] if "result" in body else []
+        refs += [r["item"] for r in body.get("results", [])]
+        for ref in refs:
+            if ref.startswith(MOD + ":"):
+                assert ref.split(":")[1] in known_all, f"recette {rname} : {ref} inconnu"
+    print(recipes_data.write_all(DATA), "recettes")
     pdir = os.path.join(ROOT, "..", "java", "io", "github", "ratchette20", "createnuclear", "ponder")
     os.makedirs(pdir, exist_ok=True)
     with open(os.path.join(pdir, "PonderCatalog.java"), "w", encoding="utf-8") as f:
@@ -846,6 +1081,10 @@ def main():
              "/** Généré par tools/generate_assets.py : noms de registre des objets. */",
              "public final class ItemCatalog {", ""]
     lines += [f'    public static final String {n.upper()} = "{n}";' for n, _, _, _ in ITEMS]
+    simple = [n for n, _, _, _ in ITEMS if n in SIMPLE_ITEMS]
+    lines += ["", "    /** Objets sans comportement particulier : enregistrés en boucle. */",
+              "    public static final java.util.List<String> SIMPLE = java.util.List.of("
+              + ", ".join(f'"{n}"' for n in simple) + ");"]
     lines += ["", "    private ItemCatalog() {", "    }", "}", ""]
     with open(os.path.join(java_dir, "ItemCatalog.java"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))

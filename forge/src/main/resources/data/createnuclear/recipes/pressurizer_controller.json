@@ -1,0 +1,33 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "ECE",
+    "RSR",
+    "BXB"
+  ],
+  "key": {
+    "E": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "minecraft:comparator"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "S": {
+      "item": "createnuclear:steel_casing"
+    },
+    "B": {
+      "item": "create:brass_sheet"
+    },
+    "X": {
+      "item": "minecraft:piston"
+    }
+  },
+  "result": {
+    "item": "createnuclear:pressurizer_controller",
+    "count": 1
+  }
+}

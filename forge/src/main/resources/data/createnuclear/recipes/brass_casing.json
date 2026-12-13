@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "SSS",
+    "S S",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "item": "create:brass_sheet"
+    }
+  },
+  "result": {
+    "item": "createnuclear:brass_casing",
+    "count": 4
+  }
+}

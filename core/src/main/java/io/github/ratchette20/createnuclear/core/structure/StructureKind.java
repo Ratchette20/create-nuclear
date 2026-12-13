@@ -9,7 +9,9 @@ public enum StructureKind {
     PRESSURIZER("pressurizer", 9, false),
     STEAM_GENERATOR("steam_generator", 13, false),
     CONDENSER("condenser", 13, false),
-    COOLING_TOWER("cooling_tower", 31, false);
+    COOLING_TOWER("cooling_tower", 31, false),
+    /** Transforme la vapeur du circuit en mouvement (arbre), qui entraîne un alternateur. */
+    TURBINE("turbine", 9, false);
 
     /** Taille minimale d'un côté, parois comprises : une coque, un intérieur d'au moins 1 bloc. */
     public static final int MIN_SIDE = 3;
