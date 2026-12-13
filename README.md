@@ -135,7 +135,7 @@ longtemps. Tout se règle avec `BASE_LIFETIME_S` et `BURNUP_PENALTY` dans `React
 ## Feuille de route (reste à faire)
 
 Fait (cœur testé) : circuits, échangeurs, turbine, alternateur, arrêt d'urgence, sauvegarde, niveaux de combustible,
-détection des tuyaux, centrale en marche. Fait (Forge, non compilé) : persistance, pupitres, relais dupliquable, ressources,
+détection des tuyaux, centrale en marche. Fait (Forge, compile et charge sur serveur en CI) : persistance, pupitres, relais dupliquable, ressources,
 recettes, tuyaux.
 
 1. **Pompes sur énergie cinétique Create** (aujourd'hui : signal Redstone).
@@ -143,7 +143,7 @@ recettes, tuyaux.
 3. **Centrifugeuse d'enrichissement** (remplace le placeholder de craft), combustible usé, eau lourde.
 4. **Radiations** (zone contaminée après une fusion), commande des barres depuis un pupitre.
 5. **Ponder** : scènes pour la turbine, les tuyaux, les circuits (BWR, deux circuits), l'enrichissement ; JEI.
-6. **Compilation et test en jeu du module Forge** (jamais compilé) ; équilibrage ; portage 1.19.2.
+6. **Compilation et test en jeu du module Forge** (compile et démarre en CI ; reste à tester en jeu) ; équilibrage ; portage 1.19.2.
 
 ## Circuits et turbine (cœur de simulation)
 
@@ -171,11 +171,11 @@ chaque étape rend 1,0 à 1,2 fois l'énergie consommée). L'emplacement de comb
   centrifugeuse, pas encore faite.
 - **Recettes de craft** : coques, contrôleurs, ports, pupitres, intérieur de cuve, clé, relais vierge (33 recettes,
   `tools/recipes_data.py`). Les recettes Create (concassage, lavage, mélange) suivent le format de Create 0.5/6.0 :
-  à confirmer en jeu. La duplication d'un relais (relais encodé + vierge, l'original reste) est une recette à code Java (`RelayDuplicationRecipe`), non compilée.
+  à confirmer en jeu. La duplication d'un relais (relais encodé + vierge, l'original reste) est une recette à code Java (`RelayDuplicationRecipe`).
 
 ## Persistance et simulation en jeu
 
-`StructurePersistence` (Forge, non compilé) sauvegarde les structures assemblées et l'état de la cuve dans le dossier du
+`StructurePersistence` (Forge, compile et charge sur serveur en CI) sauvegarde les structures assemblées et l'état de la cuve dans le dossier du
 monde (toutes les 30 s et à l'arrêt) et les réassemble au démarrage depuis les blocs. Les structures assemblées vivent
 déjà : une cuve est simulée chaque seconde, chunk chargé uniquement, avec un refroidissement provisoire (débit nominal,
 eau à 20 °C) en attendant que les circuits (`core/circuit`) soient branchés aux blocs. Arrêt d'urgence automatique et
@@ -185,7 +185,7 @@ sauvegarde de l'état des circuits : prêts dans le cœur de simulation.
 
 Les pupitres portent un relais : clic droit avec un relais encodé pour l'insérer, main vide pour lire les mesures
 (température, pression, puissance, état, fluide) de la structure liée, accroupi main vide pour le reprendre ; il retombe
-si le pupitre est cassé. Affichage provisoire en messages de chat (un écran en relief viendra plus tard). Non compilé.
+si le pupitre est cassé. Affichage provisoire en messages de chat (un écran en relief viendra plus tard).
 
 ## Tuyaux et centrale en jeu
 
@@ -199,13 +199,13 @@ haute = côté froid (secondaire/refroidissement). Arrêt d'urgence automatique 
 grande ouverte (provisoire). Pompes et vannes (blocs pilotés par Redstone) : une pompe alimentée fait circuler le fluide (chacune assure le débit de
 30 cases de circuit ; sans pompe, circulation naturelle à 15 %) ; une vanne alimentée se ferme et coupe le réseau. Pas encore :
 pompes sur énergie cinétique Create, alternateur physique.
-Cœur de simulation testé ; blocs et branchement Forge non compilés.
+Cœur de simulation testé ; module Forge compilé et chargé sur un serveur de test en CI (pas encore testé en jeu).
 
 ## Barres de contrôle
 
 Pilotées par signal Redstone, sûres par construction : sans signal la grappe est entièrement insérée (réacteur étouffé),
 un signal de 15 la retire ; les intensités intermédiaires donnent les positions par quarts. La cuve lit l'insertion
-moyenne de ses grappes. Clic droit : affiche l'insertion. Non compilé.
+moyenne de ses grappes. Clic droit : affiche l'insertion.
 
 ## Enrichissement, matériaux et incidents
 
@@ -213,4 +213,8 @@ La réactivité du cœur dépend de l'enrichissement : plus c'est enrichi, plus 
 enrichi ≈ 190 °C, très enrichi ≈ 290 °C, soit environ 70 bar de vapeur saturante). Un combustible puissant exige donc une coque
 solide (acier) : une cuve en cuivre (60 bar) chargée en très enrichi cède. Défaut non normal pendant 20 s = **fusion** :
 explosion et structure détruite (`PlantRuntime.drainIncidents`). Un circuit qui dépasse la limite de son maillon faible (pression
-ou température) **fuit** : vapeur brûlante autour du contrôleur, perte de fluide. Une charge dure 3 à 4 h réelles. Non compilé côté effets.
+ou température) **fuit** : vapeur brûlante autour du contrôleur, perte de fluide. Une charge dure 3 à 4 h réelles. Effets à tester en jeu.
+
+## Intégration continue
+Trois jobs GitHub Actions : tests du cœur (`selfTest`), compilation Forge (`:forge:build`) et démarrage d'un serveur de test
+avec Create 6.0.8, Ponder 1.0.92, Flywheel 1.0.6 (le job vérifie la ligne `Done (`). Les logs se lisent dans l'onglet Actions.
