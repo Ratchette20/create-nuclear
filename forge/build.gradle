@@ -39,6 +39,7 @@ minecraft {
 tasks.configureEach { t -> if (t.name.startsWith('prepareRun')) t.dependsOn('createSrgToMcp') }
 
 repositories {
+    mavenCentral()
     // Chaque dépôt n'est interrogé que pour ses propres groupes (un dépôt lent ou en panne ne bloque plus le reste).
     // Pas d'exclusiveContent : le dépôt local de ForgeGradle (fg.deobf) doit pouvoir fournir ces mêmes groupes remappés.
     maven {
@@ -62,6 +63,8 @@ dependencies {
     implementation(fg.deobf("net.createmod.ponder:Ponder-Forge-${minecraft_version}:${ponder_version}"))
     compileOnly(fg.deobf("dev.engine-room.flywheel:flywheel-forge-api-${minecraft_version}:${flywheel_version}"))
     runtimeOnly(fg.deobf("dev.engine-room.flywheel:flywheel-forge-${minecraft_version}:${flywheel_version}"))
+    // Create utilise MixinExtras (non fourni par le jar slim en environnement de développement)
+    runtimeOnly 'io.github.llamalad7:mixinextras-forge:0.4.1'
     implementation(fg.deobf("com.tterrag.registrate:Registrate:${registrate_version}"))
 }
 
