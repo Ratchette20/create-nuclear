@@ -494,3 +494,15 @@ def ore(base, fleck, seed, lt):
                 t.px(cx + dx, cy + dy, fleck if t.rng.random() < 0.7 else lt)
         t.px(cx - 1, cy - 1, sh(base, 0.6))
     return t
+
+
+def tower_wall(seed=9):
+    """Béton de tour aéroréfrigérante : nervures horizontales et traînées de condensation."""
+    t = concrete_wall(seed)
+    for y in (5, 15, 25):
+        t.rect(0, y, 31, y + 1, sh(CONC, 1.12)); t.rect(0, y + 2, 31, y + 2, sh(CONC, 0.55))
+    for x in range(1, 31):
+        if t.rng.random() < 0.5:
+            for y in range(7, 14):
+                t.px(x, y, sh(t.get(x, y), 0.86))
+    return t

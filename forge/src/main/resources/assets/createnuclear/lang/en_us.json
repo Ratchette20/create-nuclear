@@ -60,6 +60,7 @@
   "block.createnuclear.condenser_controller": "Condenser Controller",
   "block.createnuclear.cooling_tower_controller": "Cooling Tower Controller",
   "block.createnuclear.turbine_controller": "Turbine Controller",
+  "block.createnuclear.cooling_tower_wall": "Cooling Tower Wall",
   "block.createnuclear.fluid_port": "Fluid Port",
   "block.createnuclear.fuel_channel": "Fuel Channel",
   "block.createnuclear.control_rod": "Control Rod",

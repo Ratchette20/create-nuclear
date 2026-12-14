@@ -53,6 +53,7 @@ public final class ModBlocks {
             case "console" -> new ConsoleBlock(props.noOcclusion());
             case "machine" -> new io.github.ratchette20.createnuclear.block.NuclearMachineBlock(props.noOcclusion());
             case "pipe" -> new io.github.ratchette20.createnuclear.block.NuclearPipeBlock(props.noOcclusion());
+            case "tower_wall" -> new io.github.ratchette20.createnuclear.block.TowerWallBlock(props.noOcclusion());
             case "fuel_channel" -> new FuelChannelBlock(props);
             case "control_rod" -> new ControlRodBlock(props);
             default -> new Block(props);

@@ -60,6 +60,7 @@
   "block.createnuclear.condenser_controller": "Contrôleur — Condenseur",
   "block.createnuclear.cooling_tower_controller": "Contrôleur — Tour aéroréfrigérante",
   "block.createnuclear.turbine_controller": "Contrôleur — Turbine",
+  "block.createnuclear.cooling_tower_wall": "Paroi de tour de refroidissement",
   "block.createnuclear.fluid_port": "Port de fluide",
   "block.createnuclear.fuel_channel": "Emplacement de combustible",
   "block.createnuclear.control_rod": "Grappe de contrôle",

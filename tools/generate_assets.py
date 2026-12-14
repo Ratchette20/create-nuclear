@@ -258,6 +258,7 @@ WALL_BLOCKS = {
     "condenser_controller": "steel",
     "cooling_tower_controller": "steel",
     "turbine_controller": "steel",
+    "cooling_tower_wall": "concrete",
 }
 
 # --------------------------------------------------------------- contrôleurs ---
@@ -934,6 +935,8 @@ def main():
         hsave(hd.controller(kind, 100 + i), name)
         blocks.append((name, "all", 6.0, f"Contrôleur — {KIND_FR[kind]}", f"{KIND_EN[kind]} Controller"))
 
+    hsave(hd.tower_wall(), "cooling_tower_wall")
+    blocks.append(("cooling_tower_wall", "tower_wall", 4.0, "Paroi de tour de refroidissement", "Cooling Tower Wall"))
     hsave(hd.fluid_port(), "fluid_port")
     blocks.append(("fluid_port", "all", 5.0, "Port de fluide", "Fluid Port"))
 
@@ -983,6 +986,16 @@ def main():
                 f"facing={d}": ({"model": f"{MOD}:block/{name}", "y": y} if y else {"model": f"{MOD}:block/{name}"})
                 for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
             write_json(f"{ASSETS}/models/block/{name}.json", console_model(model.split(":")[1]))
+        elif model == "tower_wall":
+            tex = {"all": f"{MOD}:block/{name}", "particle": f"{MOD}:block/{name}"}
+            faces = {d: {"texture": "#all"} for d in ("north", "south", "east", "west", "up", "down")}
+            # Face extérieure au nord : la paroi recule de 2 px par palier, ce qui dessine le fût incliné de la tour.
+            steps = [([0, 0, 0], [16, 5, 16]), ([0, 5, 1], [16, 11, 16]), ([0, 11, 2], [16, 16, 16])]
+            write_json(f"{ASSETS}/models/block/{name}.json", {"parent": "minecraft:block/block", "textures": tex,
+                       "elements": [{"from": a, "to": b, "faces": faces} for a, b in steps]})
+            write_json(f"{ASSETS}/blockstates/{name}.json", {"variants": {
+                f"facing={d}": ({"model": f"{MOD}:block/{name}", "y": y} if y else {"model": f"{MOD}:block/{name}"})
+                for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
         elif model == "fuel_channel":
             for label in TIER_LABEL.values():
                 write_json(f"{ASSETS}/models/block/fuel_channel_{label}.json",
