@@ -20,6 +20,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ponder_data  # noqa: E402  (schémas et textes Ponder)
 import recipes_data  # noqa: E402  (recettes et génération des minerais)
+import hd_textures as hd  # noqa: E402  (textures de blocs 32x32)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "forge", "src", "main", "resources")
 ASSETS = os.path.join(ROOT, "assets", "createnuclear")
@@ -894,6 +895,12 @@ def check_against_core():
                          f"ici seulement : {sorted(here - in_core)}")
 
 
+def hsave(t, name):
+    path = os.path.join(ASSETS, "textures", "block", name + ".png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    t.save(path)
+
+
 def main():
     check_against_core()
     for sub in ("textures", "blockstates", "models", "lang", "ponder"):
@@ -902,64 +909,64 @@ def main():
     shutil.rmtree(os.path.join(DATA, "minecraft"), ignore_errors=True)
 
     blocks = []   # (name, modèle, dureté, fr, en) ; modèle : all | console:<variante> | fuel_channel | control_rod
-    console_side().save("console_side"); console_front().save("console_front")
+    hsave(hd.console_side(), "console_side"); hsave(hd.console_front(), "console_front")
     for name, variant, nfr, nen in CONSOLES:
-        console_top(variant).save(f"console_top_{variant}")
-        console_riser(variant).save(f"console_riser_{variant}")
+        hsave(hd.console_top(variant), f"console_top_{variant}")
+        hsave(hd.console_riser(variant), f"console_riser_{variant}")
         blocks.append((name, "console:" + variant, 4.0, nfr, nen))
 
-    casing_fns = {"copper": casing_copper, "brass": casing_brass, "steel": casing_steel,
-                  "lead": casing_lead, "concrete": casing_concrete}
+    casing_fns = {"copper": hd.copper_wall, "brass": hd.brass_wall, "steel": hd.steel_wall,
+                  "lead": hd.lead_wall, "concrete": hd.concrete_wall}
     for mat, fn in casing_fns.items():
         name = f"{mat}_casing"
-        fn().save(name)
+        hsave(fn(), name)
         blocks.append((name, "all", 5.0 if mat != "concrete" else 4.0,
                        f"Carcasse en {MAT_FR[mat]}", f"{MAT_EN[mat]} Casing"))
-    observation_window().save("observation_window")
+    hsave(hd.window(), "observation_window")
     blocks.append(("observation_window", "all", 3.0, "Fenêtre d'observation", "Observation Window"))
-    industrial_frame().save("industrial_frame")
+    hsave(hd.frame_beam(), "industrial_frame")
     blocks.append(("industrial_frame", "all", 5.0, "Cadre industriel", "Industrial Frame"))
-    brass_bracket().save("brass_bracket")
+    hsave(hd.bracket(), "brass_bracket")
     blocks.append(("brass_bracket", "all", 5.0, "Joint en laiton", "Brass Bracket"))
 
     for i, kind in enumerate(PLATE_BY_KIND):
         name = f"{kind}_controller"
-        controller(kind, 100 + i).save(name)
+        hsave(hd.controller(kind, 100 + i), name)
         blocks.append((name, "all", 6.0, f"Contrôleur — {KIND_FR[kind]}", f"{KIND_EN[kind]} Controller"))
 
-    fluid_port().save("fluid_port")
+    hsave(hd.fluid_port(), "fluid_port")
     blocks.append(("fluid_port", "all", 5.0, "Port de fluide", "Fluid Port"))
 
     for tier, label in TIER_LABEL.items():
-        fuel_channel_side(tier).save(f"fuel_channel_{label}_side")
-        fuel_channel_top(tier).save(f"fuel_channel_{label}_top")
+        hsave(hd.fuel_side(tier, 30 + tier), f"fuel_channel_{label}_side")
+        hsave(hd.fuel_top(tier, 40 + tier), f"fuel_channel_{label}_top")
     blocks.append(("fuel_channel", "fuel_channel", 4.0, "Emplacement de combustible", "Fuel Channel"))
-    control_rod_side().save("control_rod_side")
+    hsave(hd.rod_side(), "control_rod_side")
     for level in range(5):
-        control_rod_top(level).save(f"control_rod_top_{level}")
+        hsave(hd.rod_top(level), f"control_rod_top_{level}")
     blocks.append(("control_rod", "control_rod", 4.0, "Grappe de contrôle", "Control Rod"))
     for oname, base, flecks, seed, nfr, nen in (
             ("uranium_ore", STONE, URANIUM_FLECKS, 200, "Minerai d'uranium", "Uranium Ore"),
             ("deepslate_uranium_ore", DEEPSLATE, URANIUM_FLECKS, 201, "Minerai d'uranium des abîmes", "Deepslate Uranium Ore"),
             ("lead_ore", STONE, LEAD_FLECKS, 202, "Minerai de plomb", "Lead Ore"),
             ("deepslate_lead_ore", DEEPSLATE, LEAD_FLECKS, 203, "Minerai de plomb des abîmes", "Deepslate Lead Ore")):
-        ore_tex(base, flecks, seed).save(oname)
+        hsave(hd.ore(base, flecks[0], seed, flecks[1]), oname)
         blocks.append((oname, "all", 3.0, nfr, nen))
     for i, (pm, nfr, nen) in enumerate((("copper", "cuivre", "Copper"), ("brass", "laiton", "Brass"),
                                          ("steel", "acier", "Steel"), ("lead", "plomb", "Lead"))):
-        pipe_tex(pm, 300 + i).save(f"pipe_{pm}")
+        hsave(hd.pipe(pm, 300 + i), f"pipe_{pm}")
         blocks.append((f"pipe_{pm}", "pipe", 3.0, f"Tuyau en {nfr}", f"{nen} Pipe"))
-    machine_tex((150, 150, 150), 320, (40, 40, 44)).save("pump_off")
-    machine_tex(URANIUM_LT, 321, URANIUM_DK).save("pump_on")
-    machine_tex(URANIUM_LT, 322, (60, 90, 40)).save("valve_open")
-    machine_tex((240, 90, 70), 323, (120, 30, 24)).save("valve_closed")
+    hsave(hd.machine((150, 154, 158), (44, 48, 54), 320), "pump_off")
+    hsave(hd.machine((200, 250, 130), (70, 130, 40), 321), "pump_on")
+    hsave(hd.machine((200, 250, 130), (60, 100, 40), 322), "valve_open")
+    hsave(hd.machine((255, 120, 90), (130, 34, 26), 323), "valve_closed")
     blocks.append(("pump", "machine", 4.0, "Pompe", "Pump"))
     blocks.append(("valve", "machine", 4.0, "Vanne", "Valve"))
-    pipe_tex("steel", 310).save("vent_pipe")
+    hsave(hd.pipe("steel", 310), "vent_pipe")
     blocks.append(("vent_pipe", "pipe", 3.0, "Tuyau d'évacuation", "Vent Pipe"))
-    graphite_moderator().save("graphite_moderator")
+    hsave(hd.moderator(), "graphite_moderator")
     blocks.append(("graphite_moderator", "all", 3.0, "Modérateur en graphite", "Graphite Moderator"))
-    neutron_reflector().save("neutron_reflector")
+    hsave(hd.reflector(), "neutron_reflector")
     blocks.append(("neutron_reflector", "all", 4.0, "Réflecteur de neutrons", "Neutron Reflector"))
 
     fr = {f"itemGroup.{MOD}": "Create Nuclear", **MESSAGES_FR}
