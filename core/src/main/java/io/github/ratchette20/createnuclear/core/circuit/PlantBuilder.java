@@ -41,7 +41,7 @@ public final class PlantBuilder {
         for (Structure s : structures) {
             String id = id(s.binding());
             ids.put(s.binding(), id);
-            graph.addNode(id, s.detection().kind(), s.detection().stats(), s.detection().interiorVolume());
+            graph.addNode(id, s.detection().kind(), s.detection().stats(), effectiveVolume(s.detection()));
             double midY = (s.detection().min().y() + s.detection().max().y()) / 2.0;
             for (Vec3i port : s.detection().ports()) {
                 int side = CircuitGraph.isExchanger(s.detection().kind()) && port.y() >= midY ? 1 : 0;
@@ -80,5 +80,17 @@ public final class PlantBuilder {
             }
         }
         return new Plant(graph, ids);
+    }
+
+    /**
+     * Volume qui compte pour les échanges. Une tour aéroréfrigérante tire d'autant mieux que sa cheminée est haute
+     * (tirage naturel) : à volume égal, une tour haute refroidit plus qu'une tour trapue.
+     */
+    static int effectiveVolume(DetectionResult.Valid d) {
+        if (d.kind() != io.github.ratchette20.createnuclear.core.structure.StructureKind.COOLING_TOWER) {
+            return d.interiorVolume();
+        }
+        int height = d.max().y() - d.min().y() + 1;
+        return (int) Math.round(d.interiorVolume() * (0.7 + 0.3 * Math.sqrt(height / 8.0)));
     }
 }

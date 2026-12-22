@@ -218,3 +218,14 @@ ou température) **fuit** : vapeur brûlante autour du contrôleur, perte de flu
 ## Intégration continue
 Trois jobs GitHub Actions : tests du cœur (`selfTest`), compilation Forge (`:forge:build`) et démarrage d'un serveur de test
 avec Create 6.0.8, Ponder 1.0.92, Flywheel 1.0.6 (le job vérifie la ligne `Done (`). Les logs se lisent dans l'onglet Actions.
+
+## Formes des structures (cylindres, tours)
+La détection ne se limite plus aux boîtes : la coque est lue **couche par couche**. Chaque couche doit former un anneau fermé
+(carré, octogone, cercle en escalier…) autour de l'intérieur.
+- **Cuve, pressuriseur, générateur de vapeur, condenseur, turbine** : structures *fermées*. Sol et plafond pleins (ronds si on veut),
+  anneaux de n'importe quel rayon entre les deux. Un réacteur peut donc être un vrai cylindre, voire un dôme en escalier.
+- **Tour aéroréfrigérante** : ouverte en haut et en bas (l'air entre par le bas, sort par le haut). Le rayon peut changer à chaque couche :
+  on dessine le fût en sablier. Les blocs « Paroi de tour de refroidissement » (inclinés) lissent le profil.
+- **Tailles** : le pouvoir de refroidissement d'une tour suit son volume intérieur, majoré par sa hauteur (tirage naturel :
+  `volume × (0,7 + 0,3·√(hauteur/8))`). Petite tour d'appoint ou grande tour de centrale : on construit selon le débit à refroidir.
+- Un bloc de coque en trop (qui ne touche pas l'intérieur) ou un trou signale toujours l'erreur à sa position.
