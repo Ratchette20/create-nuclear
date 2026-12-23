@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "createnuclear:block/cooling_tower_wall"
+    },
+    "facing=east": {
+      "model": "createnuclear:block/cooling_tower_wall",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "createnuclear:block/cooling_tower_wall",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "createnuclear:block/cooling_tower_wall",
+      "y": 270
+    }
+  }
+}

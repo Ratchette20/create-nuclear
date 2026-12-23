@@ -23,13 +23,18 @@ public final class CreateNuclear {
         io.github.ratchette20.createnuclear.registry.ModRecipes.register(modBus);
         ModItems.register(modBus);
         ModTabs.register(modBus);
+        io.github.ratchette20.createnuclear.registry.ModMenus.register(modBus);
         MinecraftForge.EVENT_BUS.addListener(ServerStructures::onServerStopped);
         MinecraftForge.EVENT_BUS.addListener(io.github.ratchette20.createnuclear.world.StructurePersistence::onServerStarted);
         MinecraftForge.EVENT_BUS.addListener(io.github.ratchette20.createnuclear.world.StructurePersistence::onServerStopping);
         MinecraftForge.EVENT_BUS.addListener(io.github.ratchette20.createnuclear.world.StructurePersistence::onServerTick);
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> modBus.addListener(
-                (net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(
-                        () -> net.createmod.ponder.foundation.PonderIndex.addPlugin(
-                                new io.github.ratchette20.createnuclear.ponder.NuclearPonderPlugin()))));
+                (net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent e) -> e.enqueueWork(() -> {
+                    net.minecraft.client.gui.screens.MenuScreens.register(
+                            io.github.ratchette20.createnuclear.registry.ModMenus.CONSOLE.get(),
+                            io.github.ratchette20.createnuclear.client.ConsoleScreen::new);
+                    net.createmod.ponder.foundation.PonderIndex.addPlugin(
+                            new io.github.ratchette20.createnuclear.ponder.NuclearPonderPlugin());
+                })));
     }
 }

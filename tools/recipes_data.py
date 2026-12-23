@@ -54,6 +54,7 @@ def recipes():
     r["brass_casing"] = shaped("brass_casing", ring, {"S": "create:brass_sheet"}, 4)
     r["steel_casing"] = shaped("steel_casing", ring, {"S": "steel_ingot"}, 4)
     r["lead_casing"] = shaped("lead_casing", ring, {"S": "lead_ingot"}, 4)
+    r["cooling_tower_wall"] = shaped("cooling_tower_wall", ["C C", "CCC"], {"C": "concrete_casing"}, 4)
     r["concrete_casing"] = shaped("concrete_casing", ["BBB", "BIB", "BBB"],
                                   {"B": "minecraft:stone_bricks", "I": "minecraft:iron_ingot"}, 4)
     r["observation_window"] = shapeless("observation_window", ["steel_casing", "minecraft:glass"])

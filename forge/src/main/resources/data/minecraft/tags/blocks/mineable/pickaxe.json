@@ -19,6 +19,7 @@
     "createnuclear:condenser_controller",
     "createnuclear:cooling_tower_controller",
     "createnuclear:turbine_controller",
+    "createnuclear:cooling_tower_wall",
     "createnuclear:fluid_port",
     "createnuclear:fuel_channel",
     "createnuclear:control_rod",
