@@ -41,6 +41,7 @@ public final class SelfTest {
         stats();
         reactor();
         multiblocks();
+        roundStructures();
         fuelAndRods();
         findControllers();
         relays();
@@ -308,6 +309,61 @@ public final class SelfTest {
         press.set(2, 0, 2, Cell.controller(StructureKind.PRESSURIZER, m("steel")));
         press.set(2, 2, 2, Cell.internal(InternalKind.FUEL_CHANNEL, 1.0));
         check(problemOf(MultiblockDetector.detect(press, CTRL)) == DetectionResult.Problem.INTERNALS_NOT_ALLOWED, "combustible refusé dans un pressuriseur");
+    }
+
+    /** Anneau circulaire de rayon r (en escalier) à la hauteur y, centré en (c, c). */
+    private static void ring(Grid g, int y, int c, double r, Cell wall, boolean solid) {
+        for (int x = 0; x <= 2 * c; x++) {
+            for (int z = 0; z <= 2 * c; z++) {
+                double d = Math.hypot(x - c, z - c);
+                boolean onRing = d <= r && d > r - 1.0;
+                if ((solid && d <= r) || onRing) {
+                    g.set(x, y, z, wall);
+                }
+            }
+        }
+    }
+
+    private static void roundStructures() {
+        Cell steel = Cell.wall(m("steel"));
+        // Cuve cylindrique : plancher et plafond ronds pleins, anneau de rayon 4,5, six couches d'intérieur.
+        Grid cyl = new Grid();
+        int c = 5;
+        for (int y = 0; y <= 7; y++) {
+            ring(cyl, y, c, 4.5, steel, y == 0 || y == 7);
+        }
+        cyl.set(5, 0, 1, Cell.controller(StructureKind.REACTOR_VESSEL, m("steel")));
+        Vec3i ctrl = new Vec3i(5, 0, 1);
+        DetectionResult rc = MultiblockDetector.detect(cyl, ctrl);
+        check(rc instanceof DetectionResult.Valid, "cuve cylindrique reconnue (" + rc + ")");
+        if (rc instanceof DetectionResult.Valid v) {
+            check(v.interiorVolume() > 100 && v.interiorVolume() < 6 * 81, "volume d'un cylindre (" + v.interiorVolume() + ")");
+        }
+        Grid broken = new Grid();
+        broken.cells.putAll(cyl.cells);
+        broken.cells.remove(new Vec3i(5, 3, 9));
+        check(MultiblockDetector.detect(broken, ctrl) instanceof DetectionResult.Invalid, "cylindre percé refusé");
+        Grid lid = new Grid();
+        lid.cells.putAll(cyl.cells);
+        lid.cells.remove(new Vec3i(5, 7, 5));
+        check(MultiblockDetector.detect(lid, ctrl) instanceof DetectionResult.Invalid, "plafond rond troué refusé");
+
+        // Tour en sablier : anneaux de rayon variable, ouverte en haut et en bas.
+        Grid tower = new Grid();
+        double[] radii = {7.5, 6.5, 5.5, 4.5, 4.5, 5.5, 6.5};
+        for (int y = 0; y < radii.length; y++) {
+            ring(tower, y, 8, radii[y], Cell.wall(m("concrete")), false);
+        }
+        tower.set(8, 0, 1, Cell.controller(StructureKind.COOLING_TOWER, m("concrete")));
+        DetectionResult rt = MultiblockDetector.detect(tower, new Vec3i(8, 0, 1));
+        check(rt instanceof DetectionResult.Valid, "tour en sablier ouverte reconnue (" + rt + ")");
+        if (rt instanceof DetectionResult.Valid v) {
+            check(v.interiorVolume() > 150, "volume de la tour (" + v.interiorVolume() + ")");
+        }
+        Grid cut = new Grid();
+        cut.cells.putAll(tower.cells);
+        cut.cells.remove(new Vec3i(8, 3, 12));
+        check(MultiblockDetector.detect(cut, new Vec3i(8, 0, 1)) instanceof DetectionResult.Invalid, "tour percée refusée");
     }
 
     private static void fuelAndRods() {

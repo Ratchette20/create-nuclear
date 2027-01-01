@@ -113,10 +113,24 @@ public class ConsoleBlock extends HorizontalDirectionalBlock implements EntityBl
             player.displayClientMessage(Component.translatable("message.createnuclear.console.removed"), true);
             return InteractionResult.CONSUME;
         }
-        readout(player, console.relay());
+        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+            net.minecraftforge.network.NetworkHooks.openScreen(sp, new net.minecraft.world.MenuProvider() {
+                @Override
+                public Component getDisplayName() {
+                    return Component.translatable("gui.createnuclear.console.title");
+                }
+
+                @Override
+                public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id,
+                        net.minecraft.world.entity.player.Inventory inv, Player p) {
+                    return new io.github.ratchette20.createnuclear.menu.ConsoleMenu(id, pos, console);
+                }
+            }, pos);
+        }
         return InteractionResult.CONSUME;
     }
 
+    @SuppressWarnings("unused")
     private static void readout(Player player, ItemStack relayStack) {
         var binding = RelayData.read(relayStack);
         if (binding.isEmpty()) {

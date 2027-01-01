@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C C",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "createnuclear:concrete_casing"
+    }
+  },
+  "result": {
+    "item": "createnuclear:cooling_tower_wall",
+    "count": 4
+  }
+}

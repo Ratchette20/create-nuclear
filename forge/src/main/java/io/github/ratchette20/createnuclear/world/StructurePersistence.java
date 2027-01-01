@@ -163,6 +163,30 @@ public final class StructurePersistence {
         }
     }
 
+    /** Panache de vapeur au sommet des tours aéroréfrigérantes qui évacuent de la chaleur. */
+    private static void towerSteam(ServerLevel level, String dimension,
+                                   io.github.ratchette20.createnuclear.core.network.StructureManager manager) {
+        for (var st : manager.structures(dimension)) {
+            var d = st.detection();
+            if (d.kind() != io.github.ratchette20.createnuclear.core.structure.StructureKind.COOLING_TOWER) {
+                continue;
+            }
+            var ctrl = st.binding().controller();
+            var t = manager.telemetry(dimension, ctrl);
+            if (t.isEmpty() || t.get().temperatureC() < 35.0) {
+                continue;
+            }
+            // Plus la tour est chaude, plus le panache est dense (jusqu'à 14 bouffées par seconde).
+            int puffs = (int) Math.max(2, Math.min(14, (t.get().temperatureC() - 30.0) / 4.0));
+            double cx = (d.min().x() + d.max().x()) / 2.0 + 0.5, cz = (d.min().z() + d.max().z()) / 2.0 + 0.5;
+            double radius = Math.max(1.0, Math.min(d.max().x() - d.min().x(), d.max().z() - d.min().z()) / 4.0);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CAMPFIRE_SIGNAL_SMOKE,
+                    cx, d.max().y() + 1.0, cz, puffs, radius, 0.3, radius, 0.01);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD,
+                    cx, d.max().y() + 1.5, cz, puffs, radius, 0.5, radius, 0.02);
+        }
+    }
+
     /** Fait vivre les structures assemblées. Les circuits (tuyaux) donnent le refroidissement ; la centrale ne tourne que si toutes ses structures sont chargées. */
     public static void onServerTick(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
@@ -195,6 +219,7 @@ public final class StructurePersistence {
             }
             if (allLoaded) {
                 ServerStructures.runtime().step(dimension, view, SIM_PERIOD_TICKS / 20.0);
+                towerSteam(level, dimension, manager);
             }
         }
         applyIncidents(server, tick);

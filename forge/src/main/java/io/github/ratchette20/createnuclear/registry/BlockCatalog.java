@@ -34,6 +34,7 @@ public final class BlockCatalog {
             new Entry("condenser_controller", 6.0F, "steel", "cube"),
             new Entry("cooling_tower_controller", 6.0F, "steel", "cube"),
             new Entry("turbine_controller", 6.0F, "steel", "cube"),
+            new Entry("cooling_tower_wall", 4.0F, "concrete", "tower_wall"),
             new Entry("fluid_port", 5.0F, "brass", "cube"),
             new Entry("fuel_channel", 4.0F, null, "fuel_channel"),
             new Entry("control_rod", 4.0F, null, "control_rod"),
